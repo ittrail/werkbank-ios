@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Werkbank uses the camera to read the QR code on your PC and to take photos you attach.";
+"NSPhotoLibraryAddUsageDescription" = "Werkbank adds pictures from your projects to your photos when you save them.";
+"NSFaceIDUsageDescription" = "Werkbank unlocks with Face ID so that nobody else can work on your PCs.";
+"NSLocalNetworkUsageDescription" = "If your proxy is on your own network, Werkbank connects to it there.";

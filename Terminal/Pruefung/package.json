@@ -1,0 +1,11 @@
+{
+  "name": "werkbank-terminal-pruefung",
+  "private": true,
+  "type": "module",
+  "description": "Vorlagen und Vergleich: dieselben Bytes durch xterm.js in der Version des Desktops",
+  "devDependencies": {
+    "@xterm/addon-unicode11": "0.9.0",
+    "@xterm/headless": "6.0.0",
+    "@xterm/xterm": "6.0.0"
+  }
+}

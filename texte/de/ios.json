@@ -1,0 +1,19 @@
+{
+  "unreadable": "„{name}“ lässt sich nicht lesen.",
+  "shareSkipped": "„{name}“ lässt sich nicht lesen und wurde nicht übergeben.",
+  "shareSkippedMany": "{n} Dateien ließen sich nicht lesen und wurden nicht übergeben.",
+  "shareFailed": "„{name}“ ließ sich auch nach mehreren Versuchen nicht übertragen. Die geteilte Datei wurde verworfen.",
+  "privacy": "Datenschutz",
+  "help": "Hilfe",
+  "shortPrompt": "Text",
+  "keyboardDone": "Fertig",
+  "openShell": "Eingabezeile öffnen",
+  "takeSize": "Größe des Terminals hier übernehmen",
+  "shellSameFolder": "Eingabezeile im selben Ordner",
+  "projectNotShown": "{name} zeigt dir dieses Projekt nicht mehr",
+  "sessionNotShown": "{name} zeigt dir diese Sitzung nicht mehr",
+  "shellEnded": "Diese Eingabezeile ist beendet.",
+  "unsentShow": "Text zeigen",
+  "unsentHide": "Text verbergen",
+  "loadTorn": "Die Verbindung zu {name} ist dabei abgerissen. Versuch es noch einmal."
+}

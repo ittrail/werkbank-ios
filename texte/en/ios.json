@@ -1,0 +1,19 @@
+{
+  "unreadable": "“{name}” can’t be read.",
+  "shareSkipped": "“{name}” can’t be read and was not handed over.",
+  "shareSkippedMany": "{n} files couldn’t be read and were not handed over.",
+  "shareFailed": "“{name}” could not be transferred, even after several attempts. The shared file was discarded.",
+  "privacy": "Privacy",
+  "help": "Help",
+  "shortPrompt": "Text",
+  "keyboardDone": "Done",
+  "openShell": "Open a command line",
+  "takeSize": "Set the terminal size here",
+  "shellSameFolder": "Command line in the same folder",
+  "projectNotShown": "{name} no longer shows you this project",
+  "sessionNotShown": "{name} no longer shows you this session",
+  "shellEnded": "This command line has ended.",
+  "unsentShow": "Show text",
+  "unsentHide": "Hide text",
+  "loadTorn": "The connection to {name} dropped in the middle of this. Try again."
+}

@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Werkbank liest mit der Kamera den QR-Code deines PCs und nimmt Fotos auf, die du beilegst.";
+"NSPhotoLibraryAddUsageDescription" = "Werkbank legt Bilder aus deinen Projekten in deine Fotos, wenn du sie sicherst.";
+"NSFaceIDUsageDescription" = "Werkbank entsperrt sich mit Face ID, damit niemand sonst an deinen PCs arbeitet.";
+"NSLocalNetworkUsageDescription" = "Steht dein Proxy im eigenen Netz, verbindet sich Werkbank dort mit ihm.";

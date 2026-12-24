@@ -1,0 +1,47 @@
+# Probe-App zum Terminalpaket: `xcodegen generate` hier, dann bauen und prüfen auf dem Mac
+name: Probe
+options:
+  bundleIdPrefix: at.ittrail.werkbank.terminal
+  deploymentTarget: { iOS: "18.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGNING_ALLOWED: "NO"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: "NO"
+packages:
+  WerkbankTerminal: { path: .. }
+targets:
+  Probe:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies: [{ package: WerkbankTerminal }]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleLocalizations: [de, en]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
+  ProbeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Probe }, { package: WerkbankTerminal }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
+  ProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Probe }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
+schemes:
+  Probe:
+    build: { targets: { Probe: all, ProbeTests: [test], ProbeUITests: [test] } }
+    test: { targets: [ProbeTests, ProbeUITests], config: Debug }
+    run: { config: Release }

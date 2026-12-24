@@ -1,0 +1,9 @@
+build/
+DerivedData/
+*.xcodeproj/
+Rahmen/
+xcuserdata/
+.DS_Store
+*.log
+App/Info.plist
+ShareExtension/Info.plist

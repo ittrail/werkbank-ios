@@ -1,0 +1,138 @@
+name: Werkbank
+options:
+  bundleIdPrefix: at.ittrail
+  deploymentTarget: { iOS: "18.0" }
+  developmentLanguage: de
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    # Nur zum Signieren für eigene Geräte: WERKBANK_TEAM=<Team-ID> in der Umgebung, bevor XcodeGen läuft. Ohne sie bleibt es leer, der Simulator braucht keines
+    DEVELOPMENT_TEAM: ${WERKBANK_TEAM}
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: NO
+    SWIFT_EMIT_LOC_STRINGS: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  WerkbankTerminal: { path: Terminal }
+  WerkbankKern: { path: Rahmen/WerkbankKern }
+targets:
+  Werkbank:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Rahmen/Gestaltung/swift
+      - path: Rahmen/Gestaltung/schriften
+        buildPhase: resources
+      - path: Rahmen/Gestaltung/bilder/hammerschlag.png
+        buildPhase: resources
+      - path: Shared
+      - path: Rahmen/Texte
+        type: folder
+        buildPhase: resources
+      - path: Rahmen/WerkbankKern/lizenzen
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: at.ittrail.werkbank
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: App/Werkbank.entitlements
+    dependencies:
+      - package: WerkbankTerminal
+      - package: WerkbankKern
+      - target: WerkbankShare
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Werkbank
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [de, en]
+        UIAppFonts: [D-DIN.ttf, D-DIN-Bold.ttf, D-DINCondensed-Bold.ttf, CascadiaMono-Regular.ttf, CascadiaMono-Bold.ttf]
+        UILaunchScreen: { UIColorName: Start }
+        # Sonst rollt es auf Geräten mit ProMotion nur mit 60 statt 120 Bildern
+        CADisableMinimumFrameDurationOnPhone: true
+        CFBundleURLTypes: [{ CFBundleURLName: at.ittrail.werkbank, CFBundleURLSchemes: [werkbank] }]
+        # Zeilen, die man innerhalb der App zieht. Sie sind keine Daten, damit kein Feld für Dateien sie annimmt.
+        UTExportedTypeDeclarations: [{ UTTypeIdentifier: at.ittrail.werkbank.zeile, UTTypeDescription: Werkbank, UTTypeConformsTo: [] }]
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [at.ittrail.werkbank.nachsehen]
+        # Webansicht und Player holen Dateien und Web-Apps beim Kern ab, der sie auf diesem Gerät unter http://127.0.0.1 bereitstellt. Nur dafür steht die Ausnahme: Laut Apple sperrt
+        # iOS ab 17 Klartext zu IP-Adressen. Gemessen auf 27.2 sperrt es öffentliche Namen, Adressen im eigenen Netz aber nicht. Auf diese Regel allein ist also kein Verlass: Fremde
+        # HTML-Dateien hält der Kern mit seiner Content-Security-Policy vom Netz fern, und seine eigenen Verbindungen, für die sie nicht gilt, öffnet er zu anderen Rechnern nur mit TLS.
+        NSAppTransportSecurity: { NSExceptionDomains: { 127.0.0.1: { NSExceptionAllowsInsecureHTTPLoads: true } } }
+        NSCameraUsageDescription: Werkbank liest mit der Kamera den QR-Code deines PCs und nimmt Fotos auf, die du beilegst.
+        NSPhotoLibraryAddUsageDescription: Werkbank legt Bilder aus deinen Projekten in deine Fotos, wenn du sie sicherst.
+        NSFaceIDUsageDescription: Werkbank entsperrt sich mit Face ID, damit niemand sonst an deinen PCs arbeitet.
+        # Fragt iOS nur, wenn der Proxy im eigenen Netz steht
+        NSLocalNetworkUsageDescription: Steht dein Proxy im eigenen Netz, verbindet sich Werkbank dort mit ihm.
+        # Der Kern verschlüsselt mit eigenem TLS (rustls, ring): Standardverfahren, aber nicht die von iOS. Das ist nach Apples Tabelle anzugeben.
+        # false heißt bei Apple: keine Unterlagen nötig, nicht: keine Verschlüsselung; gilt nur ohne Frankreich.
+        ITSAppUsesNonExemptEncryption: false
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  WerkbankShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Shared
+      - path: Rahmen/Gestaltung/swift
+      - path: Rahmen/Gestaltung/schriften
+        includes: ["*.ttf"]
+        buildPhase: resources
+      - path: Rahmen/Gestaltung/bilder/hammerschlag.png
+        buildPhase: resources
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Rahmen/Texte
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: at.ittrail.werkbank.teilen
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Werkbank
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSFaceIDUsageDescription: Werkbank entsperrt sich mit Face ID, damit niemand sonst an deinen PCs arbeitet.
+        UIAppFonts: [D-DIN.ttf, D-DIN-Bold.ttf, D-DINCondensed-Bold.ttf, CascadiaMono-Regular.ttf, CascadiaMono-Bold.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: { NSExtensionActivationSupportsImageWithMaxCount: 20, NSExtensionActivationSupportsMovieWithMaxCount: 5, NSExtensionActivationSupportsFileWithMaxCount: 20 }
+  WerkbankTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Werkbank }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+  WerkbankUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Werkbank }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  Werkbank:
+    build: { targets: { Werkbank: all, WerkbankTests: [test], WerkbankUITests: [test] } }
+    test: { targets: [WerkbankTests, WerkbankUITests] }
+  # Gegen die Gegenstelle läuft, was ausgeliefert wird (bau/echt.sh). Die Einheiten fehlen hier: Sie sehen ins Innere der App, und das geht nur im Entwicklungsbau.
+  WerkbankEcht:
+    build: { targets: { Werkbank: all, WerkbankUITests: [test] } }
+    test: { config: Release, targets: [WerkbankUITests] }

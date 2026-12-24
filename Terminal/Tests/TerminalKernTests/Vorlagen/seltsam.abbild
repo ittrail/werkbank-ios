@@ -1,0 +1,17 @@
+size 40x12 cursor 9,0 base 0 lines 12 alt 0 region 0-11
+modes hidden 0 app 0 keypad 0 paste 0 focus 0 sync 0 wrap 1 origin 0 insert 0 mouse NONE DEFAULT style - -
+title "halber Titel"
+out ""
+normal 12
+| [0/0] 20 6e 61 63 68 20 52 49 53 _*31
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
+| [0/0] _*40
