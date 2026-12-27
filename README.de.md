@@ -2,7 +2,7 @@
 
 Damit behältst du die Sitzungen von [Claude Code](https://code.claude.com) auf deinen Rechnern von unterwegs im Blick, gibst Antworten und bedienst ihre Terminals. Die App ist eine
 Fernbedienung für [Werkbank](https://github.com/ittrail/werkbank) auf dem PC oder den [Dienst ohne Fenster](https://github.com/ittrail/werkbank-headless). Auf dem iPhone selbst läuft
-kein Claude.
+kein Claude. Dazu zeigt die App, wie viel von deinem Claude-Abo verbraucht ist, und startet Aufträge nach Zeitplan.
 
 Sie braucht iOS oder iPadOS 18 und spricht Deutsch und Englisch. Verbindungen sind von Gerät zu Gerät verschlüsselt.
 
@@ -106,7 +106,7 @@ Mit `TLS=1` macht `probe/tls.mjs` für jeden Lauf eine neue Prüfstelle. Sie kom
 
 | Repo | Inhalt |
 |---|---|
-| [werkbank](https://github.com/ittrail/werkbank) | Das Windows-Programm, mit dem sich die App verbindet |
+| [werkbank](https://github.com/ittrail/werkbank) | Das Programm mit Fenster, mit dem sich die App verbindet |
 | [werkbank-headless](https://github.com/ittrail/werkbank-headless) | Der Dienst ohne Fenster für Windows, macOS und Linux |
 | [werkbank-proxy](https://github.com/ittrail/werkbank-proxy) | Der Vermittler, über den die Geräte einander finden |
 | [werkbank-client-kern](https://github.com/ittrail/werkbank-client-kern) | Der gemeinsame Rust-Kern der beiden Apps. Dort stehen auch Gestaltung und Schnittstelle |

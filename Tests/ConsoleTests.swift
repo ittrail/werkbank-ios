@@ -52,11 +52,11 @@ import WerkbankKern
   }
   /// Ein Programm, das eingefügte Zeilen sofort ausführt, solange `loose` gilt
   private final class Pipe: TerminalOutput {
-    var got: [String] = [], asked: [String] = [], yes = false, loose = true
+    var got: [String] = [], asked: [String] = [], yes = false, loose = true, thinks = 50
     func write(_ text: String) { got.append(text) }; func answer(_ text: String) async -> Bool { true }; func resize(cols: Int, rows: Int) {}; func takeSize() {}; func open(link: String) {}; func attach(_ items: [NSItemProvider]) {}; func fontSizeChanged(_ points: Double) {}
     func paste(_ text: String, bracketed: Bool) { got.append(text) }
     func runsAtOnce(_ text: String) async -> Int { try? await Task.sleep(for: .milliseconds(50)); return loose ? text.count(where: { $0 == "\r" }) : 0 }
-    func mayPaste(_ text: String, runs: Int) async -> Bool { asked.append(text); try? await Task.sleep(for: .milliseconds(50)); return yes }
+    func mayPaste(_ text: String, runs: Int) async -> Bool { asked.append(text); try? await Task.sleep(for: .milliseconds(thinks)); return yes }
   }
   /// Mehrere Zeilen gehen erst hinein, wenn jemand ja sagt, eine einzelne sofort
   @Test func severalLinesWaitForTheAnswer() async {
@@ -65,12 +65,12 @@ import WerkbankKern
     m.insert("eins\nzwei"); #expect(await until { p.asked == ["eins\rzwei"] }); try? await Task.sleep(for: .milliseconds(150)); #expect(p.got == ["ls"], "ging ohne Zustimmung hinein")
     p.yes = true; m.insert("eins\r\nzwei\n"); #expect(await until { p.got == ["ls", "eins\rzwei\r"] })
   }
-  /// Wer gleich weitertippt, überholt das Eingefügte nicht. Kommt die Rückfrage, galt das Getippte ihr und geht auch nach dem Ja nicht hinaus.
+  /// Wer gleich weitertippt, überholt das Eingefügte nicht. Die Rückfrage steht hier lang genug offen, dass das zweite Enter auch auf einem vollen Mac in sie fällt. Kommt die Rückfrage, galt das Getippte ihr und geht auch nach dem Ja nicht hinaus.
   @Test func whatIsTypedAfterAPasteStaysBehindIt() async {
     let m = TerminalModel(), p = Pipe(); m.output = p; m.canWork = true; p.loose = false
     m.insert("a\nb"); m.write("c"); m.insert("d\ne"); m.write("\r"); #expect(p.got.isEmpty, "überholt")
     #expect(await until { p.got.count == 4 }); #expect(p.got == ["a\rb", "c", "d\re", "\r"]); #expect(p.asked.isEmpty)
-    p.got = []; p.loose = true; p.yes = true; m.insert("a\nb"); m.write("\r"); #expect(await until { !p.asked.isEmpty }); m.write("\r")
+    p.got = []; p.loose = true; p.yes = true; p.thinks = 800; m.insert("a\nb"); m.write("\r"); #expect(await until { !p.asked.isEmpty }); m.write("\r")
     #expect(await until { !p.got.isEmpty }); try? await Task.sleep(for: .milliseconds(100)); #expect(p.got == ["a\rb"]); m.write("x"); #expect(p.got.last == "x", "bleibt gesperrt")
   }
   /// Der Titel nennt alle Zeilen, auch die eine, die auf Enter wartet. Geantwortet wird genau einmal.

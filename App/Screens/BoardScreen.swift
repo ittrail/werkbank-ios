@@ -40,6 +40,7 @@ struct BoardScreen: View {
       if let id = store.filter, let p = store.project(id) {
         HStack { Text(t("home.only", ["project": p.name])).foregroundStyle(Color.ink2); Spacer(); Button(t("home.showAll")) { store.filter = nil }.font(.body.weight(.semibold)).foregroundStyle(Color.gruen).frame(minHeight: 44).buttonStyle(.plain) }.plain()
       }
+      if store.filter == nil, !store.accounts().isEmpty { LimitLine().plain() }
       // In großer Schrift füllt ein Hinweis den Schirm. Dann kommt zuerst, wer dich braucht.
       if !type.isAccessibilitySize { away }
       if !needs.isEmpty {
@@ -223,9 +224,10 @@ struct ProjectMenu: View {
   @Environment(Store.self) private var store
   @Environment(Nav.self) private var nav
   var body: some View {
-    let p = project, work = store.rights(p.id).work
+    let p = project, r = store.rights(p.id), work = r.work
     Button { nav.open(.project(p.id, .agents)) } label: { MenuItem(t("menus.openProject"), .folder) }
     if work { Button { nav.sheet = .newAgent(project: p.id, cwd: nil) } label: { MenuItem(t("menus.newAgent"), .agents) }; Button { SessionActions.shell(p.id, p.root, store, nav) } label: { MenuItem(t("ios.openShell"), .terminal) } }
+    if r.plan { Button { nav.sheet = .plan(project: p.id, nil) } label: { MenuItem(t("plan.addMenu"), .plans) } }
     Divider()
     Toggle(isOn: Binding { p.pinned } set: { on in store.run { try await $0.updateProject(project: p.id, change: ProjectChange(pinned: on)) } }) { MenuItem(t("menus.pin"), .star) }
     Button { nav.sheet = .editProject(p.id) } label: { MenuItem(t(work ? "menus.editProject" : "menus.editNameColour"), .pen) }

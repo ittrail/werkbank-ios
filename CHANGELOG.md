@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0
+
+The version number follows Werkbank from now on.
+
+- Usage page with limits, tokens, periods and a breakdown; the board shows the limits.
+- Schedules in a project: create, change, switch off, delete with undo.
+- Search finds Claude's answers and opens the history at that spot.
+- A session at its limit says when it goes on, and continues afterwards if you turn that on.
+- Two buttons in the history lead from one of your messages to the next. Date and time also stand above Claude's messages.
+- An answer counts only for the question you see, even if someone has just answered on another device. This needs Werkbank 1.3 on the computer.
+- A tap next to a form no longer closes it and throws away what you typed.
+- "Recently opened" in the empty search is filled.
+- You can scroll the usage page with your finger on the chart.
+
 ## 1.0.0
 
 The first version.

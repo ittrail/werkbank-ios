@@ -13,7 +13,7 @@ struct ProjectScreen: View {
     if let p = store.project(id) { screen(p) } else { Page { HeadTitle(t("common.project")) } trail: {} content: { NotShown(id: id, title: "ios.projectNotShown") } }
   }
   private func screen(_ p: Project) -> some View {
-    let _ = (store.finds, store.apps, store.sessions)
+    let _ = (store.finds, store.apps, store.sessions, store.plans)
     let c = store.client.counts(project: id), now = chosen ?? area, r = store.rights(id)
     return Page {
       HStack(spacing: 12) {
@@ -46,6 +46,7 @@ struct ProjectScreen: View {
           case .links: LinksArea(project: p)
           case .contacts: ContactsArea(project: p)
           case .meetings: MeetingsArea(project: p)
+          case .plans: PlansArea(project: p)
           }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -61,6 +62,7 @@ private struct AreaTabs: View {
   let counts: Counts
   var body: some View {
     let sorted = Area.allCases.enumerated().sorted { a, b in let x = a.element.count(counts) == 0 && a.offset > 0, y = b.element.count(counts) == 0 && b.offset > 0; return x == y ? a.offset < b.offset : !x }.map(\.element)
+    // Der erste Eintrag rückt einen leeren Bereich nach vorne: Der gewählte bleibt trotzdem im Bild
     ScrollViewReader { proxy in
       ScrollView(.horizontal) {
         HStack(spacing: 2) {
@@ -78,7 +80,7 @@ private struct AreaTabs: View {
         }
         .padding(.horizontal, 8)
       }
-      .scrollIndicators(.hidden).sideways().onChange(of: area, initial: true) { proxy.scrollTo(area, anchor: .center) }
+      .scrollIndicators(.hidden).sideways().onChange(of: [area] + sorted, initial: true) { proxy.scrollTo(area, anchor: .center) }
     }
     .bar().background(Color.tisch).overlay(alignment: .bottom) { Color.linie.frame(height: 1) }
     .accessibilityElement(children: .contain).accessibilityLabel(t("project.sections"))
@@ -121,7 +123,7 @@ private struct AgentRow: View {
       AgentSign(look: session.look, size: 18).padding(.top, 2)
       VStack(alignment: .leading, spacing: 3) {
         Text(session.title).font(.body.weight(.medium)).lines(2)
-        if session.state != .parked { Text(Wording.state(session.state)).font(.subheadline) }
+        if session.state != .parked { Text(Wording.state(session)).font(.subheadline) }
         if let p = session.lastPrompt.nonEmpty { Text(p).font(.subheadline).foregroundStyle(Color.ink2).lineLimit(type.isAccessibilitySize ? 3 : 2) }
         if type.isAccessibilitySize { age }
       }

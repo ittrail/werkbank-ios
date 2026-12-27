@@ -98,7 +98,7 @@ struct Segments<V: Hashable>: View {
         let on = o.0 == value
         Button { value = o.0 } label: {
           Text(o.1).font(.subheadline.weight(on ? .semibold : .regular)).foregroundStyle(on ? Color.aufGruen : .ink).multilineTextAlignment(.center)
-            .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 40).background(on ? Color.gruen : .clear, in: .rect(cornerRadius: 5)).contentShape(.rect)
+            .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 40).background(on ? Color.gruen : .clear, in: .rect(cornerRadius: 5)).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
       }

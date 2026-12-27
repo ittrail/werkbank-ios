@@ -7,3 +7,4 @@ xcuserdata/
 *.log
 App/Info.plist
 ShareExtension/Info.plist
+__pycache__/

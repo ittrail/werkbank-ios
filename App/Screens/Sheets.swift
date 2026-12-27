@@ -18,6 +18,7 @@ struct Sheets: ViewModifier {
           case .link(let p, let l): LinkSheet(project: p, link: l)
           case .site(let p, let s): SiteSheet(project: p, site: s)
           case .contact(let p, let c): ContactSheet(project: p, contact: c)
+          case .plan(let p, let x): PlanSheet(project: p, plan: x)
           case .pair: PairSheet()
           case .keys: KeysSheet()
           case .paste(let p): PasteSheet(ask: p)
@@ -38,6 +39,8 @@ struct SheetPage<Content: View>: View {
   var go: String?, ready = true, busy = false, run: () -> Void = {}
   /// Der andere Weg, gleich neben dem Hauptknopf, wo ihn der Daumen findet
   var other: (name: String, run: () -> Void)?
+  /// Warum es so nicht geht, gleich über dem Knopf, den man eben gedrückt hat
+  var trouble: String?
   @ViewBuilder var content: Content
   @Environment(\.dismiss) private var dismiss
   @Environment(\.low) private var low
@@ -48,6 +51,7 @@ struct SheetPage<Content: View>: View {
       ScrollView { VStack(alignment: .leading, spacing: 18) { content }.padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading) }.scrollDismissesKeyboard(.interactively).aboveKeys()
       if let go, !low {
         VStack(spacing: 10) {
+          if let trouble { Note(trouble) }
           Button(action: run) { HStack(spacing: 10) { if busy { ProgressView() }; Text(go) } }.buttonStyle(.plate(.main, wide: true)).keyboardShortcut(.return, modifiers: .command).disabled(!ready || busy)
           if let other { Button(other.name, action: other.run).buttonStyle(.plate(wide: true)) }
         }
@@ -55,6 +59,8 @@ struct SheetPage<Content: View>: View {
       }
     }
     .foregroundStyle(Color.ink).background { Color.tisch.ignoresSafeArea() }
+    // Am iPad schlösse schon ein Tipp neben das Formular es samt dem Getippten. Was man nur ansieht oder auswählt, geht weiter so zu
+    .interactiveDismissDisabled(go != nil && UIDevice.current.userInterfaceIdiom == .pad)
   }
 }
 /// Beschriftung über einem Feld

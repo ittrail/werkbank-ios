@@ -18,6 +18,8 @@ import WerkbankKern
   func seen() { let id = session.id; store.run { try await $0.seen(session: id) } }
   func hide() { let id = session.id, store = store; Task { if await store.act({ try await $0.hideSession(session: id) }) { store.tell(t("menus.sessionHidden"), undo: id) } } }
   func keep(_ on: Bool) { let id = session.id; store.run { try await $0.setKeep(session: id, keep: on) } }
+  /// Nach dem Limit von selbst weitermachen. Liefert, ob der PC es angenommen hat
+  @discardableResult func goOn(_ on: Bool) async -> Bool { let id = session.id; return await store.act { try await $0.setGoOn(session: id, on: on) } }
   func shell() { Self.shell(session.projectId, session.cwd, store, nav) }
   static func shell(_ project: String, _ cwd: String, _ store: Store, _ nav: Nav) {
     let size = Console.lastSize
@@ -49,6 +51,7 @@ import WerkbankKern
       Button { shell() } label: { MenuItem(t("ios.shellSameFolder"), .terminal) }
       Button { nav.sheet = .move(s.id) } label: { MenuItem(t("menus.move"), .folder) }
       if s.live?.here == true { Toggle(isOn: Binding { s.keep } set: { keep($0) }) { MenuItem(t("menus.keepAwake"), .keep) } }
+      if r.plan, let l = s.limit { Toggle(isOn: Binding { l.again != nil } set: { on in Task { await goOn(on) } }) { MenuItem(t("plan.goOnMenu"), .plans) } }
     }
     if !inSession || nav.wide { Button { nav.open(.project(s.projectId, .agents)) } label: { MenuItem(t("menus.openProject"), .folder) } }
     if r.work { Divider(); Button { hide() } label: { MenuItem(t("menus.removeFromList"), .close) } }

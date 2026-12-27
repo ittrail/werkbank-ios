@@ -37,17 +37,18 @@ import WerkbankKern
     let n = Int(s.rounded(.down)), h = n / 3600, m = n / 60 % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, n % 60) : String(format: "%d:%02d", m, n % 60)
   }
-  static func state(_ s: SessionState) -> String {
-    switch s {
+  static func state(_ s: Session) -> String {
+    switch s.state {
     case .done: t("common.statusDone"); case .waitingPermission: t("common.waitingPermission"); case .waitingDialog: t("common.waitingDialog"); case .waitingAnswer: t("common.waitingAnswer")
     case .starting: t("common.statusStarting"); case .busy: t("common.statusBusy"); case .shell: t("common.statusShell"); case .ready: t("common.statusReady"); case .readyElsewhere: t("common.statusReadyElsewhere"); case .parked: t("common.statusParked")
+    case .atLimit: t("common.statusLimit", ["when": near(s.limit?.resets ?? 0)]); case .limitOver: t("common.statusLimitOver"); case .goesOn: t("common.statusGoesOn", ["when": near(s.limit?.again ?? 0)])
     }
   }
   /// Eine Zeile als ganzer Satz für VoiceOver
-  static func spoken(_ s: Session, project: String?) -> String { [s.title, project, state(s.state), agoSpoken(s.lastActivity)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
-  /// Zweite Zeile in einer Liste. Fragt oder startet sie, steht das da: Hat es am PC schon jemand gesehen, ist sie sonst nirgends mehr zu erkennen. Der letzte Prompt sagt dann weniger.
+  static func spoken(_ s: Session, project: String?) -> String { [s.title, project, state(s), agoSpoken(s.lastActivity)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+  /// Zweite Zeile in einer Liste. Fragt oder startet sie oder steht sie am Limit, steht das da: Hat es am PC schon jemand gesehen, ist sie sonst nirgends mehr zu erkennen. Der letzte Prompt sagt dann weniger.
   static func line(_ s: Session) -> String {
-    switch s.state { case .waitingPermission, .waitingDialog, .waitingAnswer, .starting, .shell: state(s.state); default: s.lastPrompt.nonEmpty ?? state(s.state) }
+    switch s.state { case .waitingPermission, .waitingDialog, .waitingAnswer, .starting, .shell, .atLimit, .limitOver, .goesOn: state(s); default: s.lastPrompt.nonEmpty ?? state(s) }
   }
   static func kind(_ k: AssetKind) -> Glyph { switch k { case .image, .model: .assets; case .video: .video; case .audio: .sound; case .html: .sitebin; default: .doc } }
 }
@@ -60,7 +61,10 @@ extension Session {
   var asks: Bool { state == .waitingPermission || state == .waitingDialog || state == .waitingAnswer }
   var look: AgentSign.Look {
     if attention != nil || asks { return .needs }
-    switch state { case .busy, .starting, .shell: return .busy; case .parked: return .parked; default: return .ready }
+    switch state { case .busy, .starting, .shell: return .busy; case .parked: return .parked
+    // Am Limit kann sie offen sein oder geparkt
+    case .atLimit, .limitOver, .goesOn: return live == nil ? .parked : .ready
+    default: return .ready }
   }
 }
 extension String { var nonEmpty: String? { isEmpty ? nil : self } }

@@ -192,7 +192,7 @@ struct ProjectMark: View {
   @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
   var body: some View {
     if let p = project {
-      Mark(hue: Int(p.hue), mark: p.mark, size: (size * min(1.5, max(1, unit))).rounded(), dot: store.dot(p), hung: hung).opacity(p.offline ? 0.5 : 1)
+      Mark(hue: Int(p.hue), mark: p.mark, size: (size * min(1.5, max(1, unit))).rounded(), dot: store.dot(p), hung: hung).opacity(p.offline ? 0.76 : 1)
     } else { Color.clear.frame(width: size, height: size) }
   }
 }
@@ -215,7 +215,7 @@ struct SessionRow: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if roomy, !yellow {
-        Text(Wording.state(session.state)).font(.subheadline).foregroundStyle(Color.ink).frame(width: 170, alignment: .leading).lineLimit(2)
+        Text(Wording.state(session)).font(.subheadline).foregroundStyle(Color.ink).frame(width: 170, alignment: .leading).lineLimit(2)
         Text(p?.name ?? "").font(.subheadline).foregroundStyle(Color.ink2).frame(width: 130, alignment: .leading).lineLimit(1)
       }
       if !type.isAccessibilitySize { age.frame(minWidth: roomy ? 64 : 0, alignment: .trailing) }
@@ -225,9 +225,9 @@ struct SessionRow: View {
   }
   private var age: some View { Text(Wording.ago(session.lastActivity)).font(.subheadline).monospacedDigit().foregroundStyle(yellow ? Color.schildInk2 : .ink2).fixedSize() }
   private var detail: String {
-    if yellow { return session.state == .done ? t("sidebar.done") : Wording.state(session.state) }
+    if yellow { return session.state == .done ? t("sidebar.done") : Wording.state(session) }
     // Wo Platz ist, hat der Zustand seine eigene Spalte
-    return roomy ? session.lastPrompt.nonEmpty ?? Wording.state(session.state) : Wording.line(session)
+    return roomy ? session.lastPrompt.nonEmpty ?? Wording.state(session) : Wording.line(session)
   }
 }
 
@@ -254,6 +254,17 @@ struct NoticeBar: View {
   }
 }
 
+/// Derselbe Schalter, bei dem auch die Beschriftung daneben schaltet: Wo eine ganze Zeile dazugehört, trifft man sie leichter
+struct WideToggle: ToggleStyle {
+  @Environment(\.isEnabled) private var on
+  func makeBody(configuration c: Configuration) -> some View {
+    HStack(spacing: 12) {
+      c.label.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).fixedSize(horizontal: false, vertical: true).contentShape(.rect).onTapGesture { if on { c.isOn.toggle() } }
+      Toggle(isOn: c.$isOn) { c.label }.toggleStyle(.switch).tint(.gruen).labelsHidden()
+    }
+    .accessibilityElement(children: .ignore).accessibilityRepresentation { Toggle(isOn: c.$isOn) { c.label } }
+  }
+}
 /// Schalter in der Farbe der Werkbank
 struct PlateToggle: ToggleStyle {
   func makeBody(configuration c: Configuration) -> some View { Toggle(isOn: c.$isOn) { c.label }.toggleStyle(.switch).tint(.gruen) }

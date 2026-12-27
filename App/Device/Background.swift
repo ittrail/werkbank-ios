@@ -75,7 +75,7 @@ import WerkbankKern
     for s in sessions.prefix(4) {
       let n = UNMutableNotificationContent()
       n.title = settings.notifyNames ? s.title : t("app.notifyPlain")
-      if settings.notifyNames { n.body = s.state == .done ? t("sidebar.done") : Wording.state(s.state) }
+      if settings.notifyNames { n.body = s.state == .done ? t("sidebar.done") : Wording.state(s) }
       n.sound = .default; n.threadIdentifier = "braucht-dich"; n.userInfo = ["session": s.id]
       try? await c.add(UNNotificationRequest(identifier: s.id, content: n, trigger: nil))
     }

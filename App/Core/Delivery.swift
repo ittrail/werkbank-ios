@@ -10,7 +10,7 @@ import WerkbankKern
     guard !store.demo else { return }
     let mine = store.visible.filter { $0.level == .work }, ids = Set(mine.map(\.id))
     let places = mine.prefix(200).map { ShareTargets.Place(id: $0.id, name: $0.name, hue: Int($0.hue), mark: $0.mark, pc: store.peer($0.peer)?.name ?? "") }
-    let agents = (store.board.needs + store.board.working + store.board.rest).filter { ids.contains($0.projectId) && $0.state != .readyElsewhere }.prefix(40).map { ShareTargets.Agent(id: $0.id, project: $0.projectId, title: $0.title) }
+    let agents = (store.board.needs + store.board.working + store.board.rest).filter { ids.contains($0.projectId) && $0.live?.here ?? true }.prefix(40).map { ShareTargets.Agent(id: $0.id, project: $0.projectId, title: $0.title) }
     let all = ShareTargets(projects: Array(places), agents: Array(agents), locked: locked, language: language)
     Task.detached(priority: .utility) { try? Sealed.write(all, to: ShareTargets.file) }
   }

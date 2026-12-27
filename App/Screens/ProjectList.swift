@@ -104,7 +104,7 @@ private struct ProjectBranch: View {
         Button { nav.open(.session(s.id)) } label: {
           HStack(spacing: 9) {
             AgentSign(look: s.look, size: 15, onLack: true)
-            Text(s.title).font(.subheadline).lineLimit(1).foregroundStyle(nav.current == .session(s.id) ? Color.ink : s.state == .parked ? .lackInk2 : .lackInk).frame(maxWidth: .infinity, alignment: .leading)
+            Text(s.title).font(.subheadline).lineLimit(1).foregroundStyle(nav.current == .session(s.id) ? Color.ink : s.look == .parked ? .lackInk2 : .lackInk).frame(maxWidth: .infinity, alignment: .leading)
             Text(Wording.ago(s.lastActivity)).font(.footnote).foregroundStyle(nav.current == .session(s.id) ? Color.ink2 : .lackInk2).fixedSize()
           }
           .padding(.horizontal, 9).frame(minHeight: 36).background(nav.current == .session(s.id) ? Color.tisch : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect)

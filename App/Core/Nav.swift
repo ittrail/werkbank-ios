@@ -3,13 +3,16 @@ import WerkbankKern
 
 /// Bereiche eines Projekts, Reihenfolge wie am Desktop
 enum Area: String, CaseIterable, Hashable, Codable, Sendable {
-  case agents, assets, apps, sitebin, links, contacts, meetings
-  var glyph: Glyph { switch self { case .agents: .agents; case .assets: .assets; case .apps: .apps; case .sitebin: .sitebin; case .links: .links; case .contacts: .contacts; case .meetings: .meetings } }
-  func count(_ c: Counts) -> Int { let n = switch self { case .agents: c.sessions; case .assets: c.assets; case .apps: c.apps; case .sitebin: c.sites; case .links: c.links; case .contacts: c.contacts; case .meetings: c.meetings }; return Int(n) }
+  case agents, assets, apps, sitebin, links, contacts, meetings, plans
+  var glyph: Glyph { switch self { case .agents: .agents; case .assets: .assets; case .apps: .apps; case .sitebin: .sitebin; case .links: .links; case .contacts: .contacts; case .meetings: .meetings; case .plans: .plans } }
+  func count(_ c: Counts) -> Int { let n = switch self { case .agents: c.sessions; case .assets: c.assets; case .apps: c.apps; case .sitebin: c.sites; case .links: c.links; case .contacts: c.contacts; case .meetings: c.meetings; case .plans: c.plans }; return Int(n) }
 }
 
 /// Was von einer Sitzung zu sehen ist
 enum Face { case history, terminal }
+
+/// Eine Stelle weiter vorne im Verlauf, zu der jemand aus der Suche gesprungen ist: `before` und `at` wie in `AnswerHit`
+struct Spot: Equatable, Sendable { let id = UUID(); let before: UInt64, at: Int64, query: String }
 
 /// Alles, was sich öffnen lässt. Am Handy ein Schritt nach vorn, am Tablet ein Tab.
 enum Route: Hashable, Codable, Sendable {
@@ -22,17 +25,18 @@ enum Route: Hashable, Codable, Sendable {
   case meeting(String, project: String)
   case connections
   case settings
+  case usage
   case licences
 }
 
 enum Sheet: Identifiable {
   case newAgent(project: String?, cwd: String?), newProject, editProject(String)
   case give(Gift), move(String)
-  case link(project: String, WebLink?), site(project: String, Site?), contact(project: String, Contact?)
+  case link(project: String, WebLink?), site(project: String, Site?), contact(project: String, Contact?), plan(project: String, Plan?)
   case pair, keys, paste(Pasting)
   var id: String { switch self {
     case .newAgent: "agent"; case .newProject: "project"; case .editProject(let p): "edit" + p; case .give: "give"; case .move(let s): "move" + s
-    case .link: "link"; case .site: "site"; case .contact: "contact"; case .pair: "pair"; case .keys: "keys"; case .paste: "paste" } }
+    case .link: "link"; case .site: "site"; case .contact: "contact"; case .plan: "plan"; case .pair: "pair"; case .keys: "keys"; case .paste: "paste" } }
 }
 struct Question { let title: String, text: String, go: String, keep: String; var danger = true; let run: @MainActor () -> Void }
 /// Was man einem Agent in die Eingabe legen kann
@@ -60,11 +64,15 @@ enum Tab: String, CaseIterable, Hashable, Codable { case board, projects, search
   var sidebar = true
   /// Verlauf oder Terminal, je offener Sitzung. Wer eine öffnet, die nicht zu sehen ist, fängt dort an, wo sie gerade steht: bei einer offenen Frage im Terminal.
   var faces: [String: Face] = [:]
+  /// Wer an eine frühere Stelle gesprungen ist, liest dort, bis er selbst ans Ende geht oder die Sitzung neu öffnet
+  var spots: [String: Spot] = [:]
   var sheet: Sheet?
   /// Rückfrage vor etwas, das sich nicht oder nur schwer zurücknehmen lässt
   var question: Question?
   /// Sprungfeld am Tablet
   var jumping = false
+  /// Womit das Suchfeld aufgeht, für Bildschirmfotos und Prüfungen
+  @ObservationIgnored var seek: String?
   /// Gerade sucht jemand Fotos, Dateien oder Kontakte zum Beilegen aus
   var choosing = false
   @ObservationIgnored private var closed: [Route] = []
@@ -72,8 +80,9 @@ enum Tab: String, CaseIterable, Hashable, Codable { case board, projects, search
 
   /// Ab dieser Breite gilt die Aufteilung des Desktops
   static let wideFrom: CGFloat = 700
-  /// Darunter bleibt neben dem, was man gerade schreibt, für nichts anderes Platz. So wenig ist es nur quer am Handy mit offener Tastatur.
-  nonisolated static let lowBelow: CGFloat = 260
+  /// Darunter bleibt neben dem, was man gerade schreibt, für nichts anderes Platz. So wenig ist es nur quer am Handy mit offener Tastatur: am größten iPhone im Terminal genau 260
+  /// (dort fehlt der Tastatur die Zeile mit den Vorschlägen).
+  nonisolated static let lowBelow: CGFloat = 280
 
   /// Eine Adresse auf dem PC selbst geht durch den Tunnel, alles andere in den Browser
   func tunnel(_ u: URL, project: String?) -> Bool {
@@ -85,16 +94,16 @@ enum Tab: String, CaseIterable, Hashable, Codable { case board, projects, search
     wide = w
     if w {
       // Was am Handy zuletzt offen war, steht am Tablet als Tab
-      let was = faces; for r in (paths[tab] ?? []) { open(r) }; faces = was
+      let was = (faces, spots); for r in (paths[tab] ?? []) { open(r) }; (faces, spots) = was
       if tab == .search { jumping = true }
     } else if let r = panes[safe: focus]?.route {
       tab = .board; paths[.board] = r == .board ? [] : [r]
     }
   }
 
-  func open(_ r: Route, beside: Bool = false) {
+  func open(_ r: Route, beside: Bool = false, spot: Spot? = nil) {
     jumping = false
-    if case .session(let id) = r, !showing.contains(r) { faces[id] = nil }
+    if case .session(let id) = r, spot != nil || !showing.contains(r) { faces[id] = spot.map { _ in .history }; spots[id] = spot }
     guard wide else {
       if r == .board { tab = .board; paths[.board] = []; return }
       if paths[tab]?.last != r { paths[tab, default: []].append(r) }

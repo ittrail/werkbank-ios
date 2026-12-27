@@ -10,8 +10,10 @@ import XCTest
     ("voll", nil), ("voll", "projects"), ("voll", "search"), ("voll", "session:demo-1"), ("voll", "session:demo-3"), ("voll", "session:demo-2"), ("voll", "session:demo-2+Verlauf"), ("voll", "project:seilbahn-leitstand"),
     ("voll", "project:seilbahn-leitstand:assets"), ("voll", "project:seilbahn-leitstand:apps"), ("voll", "project:seilbahn-leitstand:sitebin"), ("voll", "project:seilbahn-leitstand:links"),
     ("voll", "project:seilbahn-leitstand:contacts"), ("voll", "project:seilbahn-leitstand:meetings"), ("voll", "asset:d6"), ("voll", "asset:d7"), ("voll", "asset:d1"), ("voll", "asset:d20"), ("voll", "app:a1"), ("voll", "meeting:m1"),
-    ("voll", "connections"), ("voll", "settings"), ("voll", "licences"), ("voll", "pair"), ("voll", "keys"), ("voll", "paste"), ("voll", "agent:postkorb"), ("voll", "newproject"), ("voll", "edit:postkorb"), ("voll", "give:d1"),
+    ("voll", "connections"), ("voll", "usage"), ("voll", "settings"), ("voll", "licences"), ("voll", "pair"), ("voll", "keys"), ("voll", "paste"), ("voll", "agent:postkorb"), ("voll", "newproject"), ("voll", "edit:postkorb"), ("voll", "give:d1"),
     ("voll", "move:demo-3"), ("voll", "contact:seilbahn-leitstand"), ("voll", "site:seilbahn-leitstand"), ("voll", "link:postkorb"), ("leer", nil), ("ziffern", "pair"), ("offline", nil), ("offline", "connections"), ("zustaende", nil), ("ansehen", nil),
+    ("voll", "project:seilbahn-leitstand:plans"), ("voll", "project:wetterstation:plans"), ("voll", "project:lagerwaage:plans"), ("voll", "plan:postkorb"), ("voll", "plan:postkorb:z2"), ("alt", "project:postkorb:plans"),
+    ("limit", "session:demo-13"), ("limit", "session:demo-12"), ("voll", "search:Stütze"), ("viele", "spot:Blitzableiter"),
   ]
   /// Beim Nachbessern nur einzelne: TEST_RUNNER_SICHTEN="projects,settings"
   private var chosen: [(String, String?)] {
@@ -40,7 +42,7 @@ import XCTest
       for l in faint { print("BEFUND Kontrast \(String(format: "%.2f", l.contrast)) \(place) „\(l.text)“ \(l.frame)"); XCTFail("zu wenig Kontrast: \(l.text)") }
       // Am Rand einer Liste steht manchmal eine halbe Zeile. Der Prüfer liest sie am Bild und findet dort kein Element. Rollt man ein Stück, ist so ein Befund weg;
       // Text, den VoiceOver wirklich nicht erreicht, bliebe in jeder Stellung und fällt durch.
-      var cut = false
+      var cut = false, nameless = 0
       func look(_ last: Bool) throws { cut = false; try inspect { i in
         let e = i.element
         switch i.auditType {
@@ -48,7 +50,7 @@ import XCTest
         case .textClipped: return true
         // Der Streifen mit den Bereichen rollt zur Seite, und am Rand steht dann ein halbes Wort
         case .elementDetection: if e == nil, dimmed || (open ?? "").hasPrefix("project:") { return true }
-          if e == nil, !last { cut = true; return true }
+          if e == nil { if last { nameless += 1 } else { cut = true }; return true }
         case .dynamicType: if e == nil || i.compactDescription.contains("partially") { return true }
         // Die Vorschläge über der Tastatur gehören dem System, und ein Dateiname als Überschrift ist ein Dateiname
         case .sufficientElementDescription: if i.detailedDescription.contains("TUIPrediction") || e?.label.range(of: "\\.[a-z0-9]{2,4}$", options: .regularExpression) != nil { return true }
@@ -62,6 +64,22 @@ import XCTest
         let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)); from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 45)))
         Thread.sleep(forTimeInterval: 1.5); try look(n == 2)
       }
+      if nameless > 0 {
+        let silent = try unspoken(); print("OHNE ELEMENT? \(place): Der Prüfer meldet \(nameless), ohne Element \(silent.count)")
+        for l in silent { print("BEFUND \(place) | nicht vorgelesen | „\(l.text)“ \(l.frame)"); XCTFail("wird nicht vorgelesen: \(l.text)") }
+      }
+    }
+  }
+
+  /// Bleibt der Prüfer auch nach dem Rollen dabei, sagt er nicht, welchen Text er meint, und bei Tabellen am iPad irrt er. Dann zählt das hier: Jede Zeile am Bild braucht an ihrer Stelle ein Element, das ihre Wörter vorliest.
+  private func unspoken() throws -> [Line] {
+    var all: [(CGRect, String)] = []
+    func walk(_ s: any XCUIElementSnapshot) { all.append((s.frame, [s.label, s.value as? String ?? "", s.placeholderValue ?? ""].joined(separator: " ").lowercased())); s.children.forEach(walk) }
+    walk(try app.snapshot())
+    return try Self.lines(XCUIScreen.main.screenshot().image).filter { l in
+      let spoken = all.filter { $0.0.intersects(l.frame) }.map(\.1).joined(separator: " "), words = l.text.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }
+      // Am Wortende liest sie manchmal einen Buchstaben dazu
+      return words.filter { spoken.contains($0) || $0.count > 4 && spoken.contains($0.dropLast()) }.count * 2 < words.count
     }
   }
 
@@ -96,7 +114,7 @@ import XCTest
     "nimm die gpx von der vermessung als grundlage",
   ]
   /// Am iPad steht das Blatt mitten auf der Seite, und die ist daneben noch zu sehen. Am Handy gilt das nur für die Rückfrage vor dem Einfügen, sie nimmt die halbe Höhe.
-  private func sheeted(_ open: String?) -> Bool { open == "paste" || wide && ["search", "pair", "keys", "paste", "newproject", "agent:", "edit:", "give:", "move:", "contact:", "site:", "link:"].contains { (open ?? "").hasPrefix($0) } }
+  private func sheeted(_ open: String?) -> Bool { open == "paste" || wide && ["search", "pair", "keys", "paste", "newproject", "agent:", "edit:", "give:", "move:", "contact:", "site:", "link:", "plan:", "search:"].contains { (open ?? "").hasPrefix($0) } }
   private struct Line { let text: String, frame: CGRect, contrast: Double }
   /// Jede Zeile, die am Bild zu lesen ist, mit ihrem Kontrast. Die oberste Zeile gehört dem System.
   private static func lines(_ i: UIImage) throws -> [Line] {
@@ -143,24 +161,27 @@ import XCTest
         start(scene, open, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(s)"]); _ = app.wait(for: .runningForeground, timeout: 10); Thread.sleep(forTimeInterval: 1.5)
         var all: [String: CGFloat] = [:], labels: [String] = [], width = app.windows.firstMatch.frame.width
         if width == 0 { width = XCUIScreen.main.screenshot().image.size.width }
-        func walk(_ x: any XCUIElementSnapshot, rolls: Bool, sideways: Bool) {
+        func walk(_ x: any XCUIElementSnapshot, port: CGRect?, sideways: Bool) {
           // Was in einer Webseite steht, bestimmt die Seite; die Tastatur gehört dem System
           if x.elementType == .webView || x.elementType == .keyboard { return }
-          let rolls = rolls || [.scrollView, .collectionView, .table].contains(x.elementType), sideways = sideways || x.identifier == "quer", f = x.frame
+          let port = [.scrollView, .collectionView, .table].contains(x.elementType) ? x.frame : port, sideways = sideways || x.identifier == "quer", f = x.frame
           if !x.label.isEmpty { labels.append(x.label) }
-          if rolls, !(wide && sideways), x.elementType == .staticText, !x.label.isEmpty, f.height > 0 { all[x.label] = max(all[x.label] ?? 0, f.height) }
+          // Das Terminal meldet von einer Zeile nur, was davon zu sehen ist: Am Rand angeschnitten sagt die Höhe nichts über die Schrift
+          let cut = port.map { abs(f.minY - $0.minY) < 0.7 || abs(f.maxY - $0.maxY) < 0.7 } ?? true
+          if !cut, !(wide && sideways), x.elementType == .staticText, !x.label.isEmpty, f.height > 0 { all[x.label] = max(all[x.label] ?? 0, f.height) }
           if !sideways, AppCase.sticksOut(x, width) { print("BEFUND Breite \(s) \(place) \(x.elementType.rawValue) „\(x.label.prefix(60))“ \(f)"); XCTFail("breiter als das Fenster: \(x.label.prefix(60))") }
-          x.children.forEach { walk($0, rolls: rolls, sideways: sideways) }
+          x.children.forEach { walk($0, port: port, sideways: sideways) }
         }
-        walk(try app.snapshot(), rolls: false, sideways: false)
+        walk(try app.snapshot(), port: nil, sideways: false)
         // Eine Kürzung sieht man nur am Bild, die Namen für VoiceOver sind vollständig
         // Am iPad stehen die Namen der Tabs und die Sitzungen im Baum wie am Desktop einzeilig, in gewöhnlicher Schrift gekürzt. Dort zählt die größte.
         for l in try Self.lines(XCUIScreen.main.screenshot().image) where !(wide && (s == "L" || l.frame.midY < 130)) && (l.text.hasSuffix("…") || l.text.hasSuffix("..")) {
           // Das Muster im Link-Feld endet mit Absicht so, aber nur samt seinem Schrägstrich
           if l.text.filter({ !$0.isWhitespace }).contains(/\/(…|\.\.+)$/) { continue }
+          // Verglichen wird ohne Rücksicht auf Punkte über Buchstaben: Die Texterkennung liest „Stütze“ auch einmal als „stutze“.
           // Neben einem Blatt schaut von so einer Vorschau oft nur das Ende heraus, etwa „ig p…“ von „zeig pro“
           let shown = l.text.trimmingCharacters(in: CharacterSet(charactersIn: "…. "))
-          if labels.contains(where: { $0.hasSuffix("…") && $0.contains(shown.suffix(6)) }) || Self.previews.contains(where: { shown.localizedCaseInsensitiveContains($0) }) || shown.count > (sheeted(open) ? 3 : 5) && Self.prompts.contains(where: { $0.contains(shown.lowercased()) }) { continue }
+          if labels.contains(where: { $0.hasSuffix("…") && $0.contains(shown.suffix(6)) }) || Self.previews.contains(where: { shown.localizedStandardContains($0) }) || shown.count > (sheeted(open) ? 3 : 5) && Self.prompts.contains(where: { $0.localizedStandardContains(shown) }) { continue }
           print("BEFUND Gekürzt \(s) \(place) „\(l.text)“"); XCTFail("gekürzt: \(l.text)")
         }
         return all

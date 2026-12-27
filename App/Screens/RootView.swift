@@ -18,6 +18,7 @@ struct RootView: View {
             else if wide { PadRoot() }
             else { PhoneRoot() }
           }
+          .onChange(of: nav.current) { _, r in if let r { store.opened(r) } } // Für „Zuletzt geöffnet“ in der leeren Suche
           .modifier(Sheets()).environment(\.low, g.size.height < Nav.lowBelow).environment(store).id(ObjectIdentifier(store))
         } else if let trouble = app.trouble { Blank(title: "Werkbank", text: trouble) { Button(t("session.retry")) { app.openReal() }.buttonStyle(.plate(.main)) }.frame(maxHeight: .infinity).foregroundStyle(Color.ink).background { Color.tisch.ignoresSafeArea() } } else { Pegboard().ignoresSafeArea() }
       }
@@ -56,6 +57,7 @@ struct RouteView: View {
     case .meeting(let id, let project): MeetingScreen(id: id, project: project).id(id)
     case .connections: ConnectionsScreen()
     case .settings: SettingsScreen()
+    case .usage: UsageScreen()
     case .licences: LicencesScreen()
     }
   }

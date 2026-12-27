@@ -93,7 +93,7 @@ struct PadRoot: View {
       }
       .background(Color.tisch).clipShape(.rect(cornerRadius: 10)).frame(maxWidth: 620, maxHeight: min(560, s.height - (low ? 8 : 40))).padding(.top, low ? 4 : 20).padding(.horizontal, 20)
     }
-    .onAppear { query = ""; jump = true }
+    .onAppear { query = nav.seek ?? ""; nav.seek = nil; jump = true }
   }
 }
 
@@ -250,6 +250,7 @@ private struct TabHead: View {
   case .meeting(let id, let p): (store.client.meetings(project: p).first { $0.id == id }?.name ?? t("common.meeting"), nil, .meetings, nil)
   case .connections: (t("remote.title"), nil, .links, nil)
   case .settings: (t("common.settings"), nil, .gear, nil)
+  case .usage: (t("usage.title"), nil, .chart, nil)
   case .licences: (t("app.licences"), nil, .doc, nil)
   }
 }

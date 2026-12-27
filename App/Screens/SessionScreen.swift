@@ -28,7 +28,7 @@ struct SessionScreen: View {
   private func first(_ s: Session) -> Face { s.wantsKeys && store.woken[s.id] == nil && !store.sending.contains(s.id) ? .terminal : .history }
 
   private func screen(_ s: Session) -> some View {
-    let p = store.project(s.projectId), now = shown(s), term = store.pty(s), actions = SessionActions(session: s, store: store, nav: nav)
+    let p = store.project(s.projectId), now = shown(s), spot = nav.spots[s.id], h = store.history(s.id, spot), term = store.pty(s), actions = SessionActions(session: s, store: store, nav: nav)
     return VStack(spacing: 0) {
       Page {
         HStack(spacing: 11) {
@@ -51,12 +51,14 @@ struct SessionScreen: View {
           if let at, !low { LostNote(pty: at, session: s.id, project: s.projectId, waits: s.wantsKeys ? s.state : nil, old: at != term).id(at) }
           ZStack {
             // Der Verlauf bleibt darunter stehen, damit er beim Zurückwechseln nicht springt
-            HistoryView(session: s, visible: now == .history, h: store.history(s.id)).environment(\.openURL, OpenURLAction { nav.tunnel($0, project: s.projectId) ? .handled : .systemAction }).opacity(now == .history ? 1 : 0).accessibilityHidden(now != .history)
+            HistoryView(session: s, visible: now == .history, h: h, spot: spot).id(spot?.id).environment(\.openURL, OpenURLAction { nav.tunnel($0, project: s.projectId) ? .handled : .systemAction }).opacity(now == .history ? 1 : 0).accessibilityHidden(now != .history)
             if now == .terminal, let term { TerminalPane(console: store.console(term), session: s).id(term) }
           }
           if now == .history, !low, s.state == .starting, term != nil { StartingNote(since: s.live?.startedAt) { face = .terminal } }
-          if now == .history, !low, term != nil, s.state == .waitingPermission || s.state == .waitingDialog, store.rights(s.id).work { AskNote(state: s.state) { face = .terminal } }
-          if now == .history { Composer(session: s, pty: term) }
+          if now == .history, !low, term != nil, s.state == .waitingPermission || s.state == .waitingDialog, store.rights(s.id).work { AskNote(session: s) { face = .terminal } }
+          // Am Terminal nimmt die offene Tastatur schon den halben Schirm
+          if !low, spot == nil || now == .terminal, now == .history || !ScreenKeyboard.shared.up { LimitNote(session: s) }
+          if now == .history { if let spot { SpotBar(gone: h.gone(spot)) { nav.spots[s.id] = nil } } else { Composer(session: s, pty: term) } }
         }
       }
     }
@@ -73,13 +75,68 @@ struct SessionScreen: View {
   private func report(_ s: Session, _ f: Face) { store.sees(eye, ptys: f == .terminal ? [store.pty(s)].compactMap { $0 } : [], session: phase == .active && !app.lock.locked ? s.id : "") }
 }
 
+/// Wo sonst das Schreibfeld ist: Was man hier liest, ist nicht das Ende
+private struct SpotBar: View {
+  let gone: Bool, back: () -> Void
+  @Environment(\.dynamicTypeSize) private var type
+  var body: some View {
+    let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    layout {
+      Text(t(gone ? "session.spotGone" : "session.spot")).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+      Button(action: back) { IconLabel(t("session.spotEnd"), .bottom) }.buttonStyle(.plate(.main)).layoutPriority(1)
+    }
+    .bar().foregroundStyle(Color.ink).padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: 744).frame(maxWidth: .infinity)
+    .background(Color.tisch2).overlay(alignment: .top) { Color.linie.frame(height: 1) }
+    .onChange(of: gone, initial: true) { _, on in if on { AccessibilityNotification.Announcement(t("session.spotGone")).post() } }
+  }
+}
+
+/// Die Sitzung steht am Limit des Kontos. Kein Gelb: Es geht vorbei, auch ohne dass jemand etwas tut.
+private struct LimitNote: View {
+  let session: Session
+  @Environment(Store.self) private var store
+  @Environment(Nav.self) private var nav
+  @Environment(\.dynamicTypeSize) private var type
+  /// Was gerade zum PC unterwegs ist
+  @State private var wish: Bool?
+  var body: some View {
+    if let l = session.limit {
+      let a = SessionActions(session: session, store: store, nav: nav)
+      Group {
+        if a.rights.plan {
+          // Quer am Handy zählt jede Zeile, die dem Terminal bleibt
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) { said(l).fixedSize(); go(l, a) }.padding(.vertical, 2)
+            VStack(alignment: .leading, spacing: 0) { said(l).padding(.top, 10); go(l, a, inset: type.isAccessibilitySize ? 0 : 27) }
+          }
+        } else { said(l).padding(.vertical, 10) }
+      }
+      .fixedSize(horizontal: false, vertical: true).bar().foregroundStyle(Color.ink).padding(.horizontal, 14).frame(maxWidth: 744, alignment: .leading).frame(maxWidth: .infinity).background(Color.tisch3)
+      .onChange(of: l.again) { wish = nil }
+    }
+  }
+  private func said(_ l: SessionLimit) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Icon(.plans, 17).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+      Text("\(Text(t(l.kind == .fiveHours ? "plan.limitFive" : "plan.limitSeven")).fontWeight(.semibold)) \(l.resets > Date.now.ms ? t("plan.limitUntil", ["when": Wording.near(l.resets)]) : t("plan.limitOver"))").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .combine)
+  }
+  private func go(_ l: SessionLimit, _ a: SessionActions, inset: CGFloat = 0) -> some View {
+    Toggle(isOn: Binding { wish ?? (l.again != nil) } set: { v in wish = v; Task { if await a.goOn(v) { try? await Task.sleep(for: .seconds(3)) }; wish = nil } }) {
+      Text(l.again.map { t("plan.goesOn", ["when": Wording.near($0)]) } ?? t("plan.goOnOffer")).font(.subheadline).padding(.leading, inset)
+    }
+    .toggleStyle(WideToggle()).disabled(wish != nil)
+  }
+}
+
 /// Claude fragt etwas, während man den Verlauf liest: Beantwortet wird es im Terminal
 private struct AskNote: View {
-  let state: SessionState
+  let session: Session
   let look: () -> Void
   @Environment(\.dynamicTypeSize) private var type
   var body: some View {
-    let s = Wording.state(state), layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    let s = Wording.state(session), layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
     layout {
       Text(s.prefix(1).uppercased() + s.dropFirst()).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
       Button(t("app.toTerminal"), action: look).buttonStyle(.plate(.onSchild))
@@ -157,7 +214,7 @@ struct SessionStateLine: View {
     let p = store.project(session.projectId)
     HStack(spacing: 6) {
       AgentSign(look: session.look, size: 14, onLack: lack)
-      Text([Wording.state(session.state), store.peers.count > 1 ? p.flatMap { store.peer($0.peer)?.name } : nil].compactMap { $0 }.joined(separator: ", ")).font(.footnote).lines(2)
+      Text([Wording.state(session), store.peers.count > 1 ? p.flatMap { store.peer($0.peer)?.name } : nil].compactMap { $0 }.joined(separator: ", ")).font(.footnote).lines(2)
     }
     .foregroundStyle(lack ? Color.lackInk2 : .ink2)
   }

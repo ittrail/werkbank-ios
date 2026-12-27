@@ -22,6 +22,8 @@ import WerkbankKern
   private(set) var terms = 0
   private(set) var sessions = 0
   private(set) var links = 0
+  private(set) var limits = 0
+  private(set) var plans = 0
 
   private var projectById: [String: Project] = [:]
   private var sessionById: [String: Session] = [:]
@@ -128,6 +130,8 @@ import WerkbankKern
     if s.parts.contains(.finds) { finds += 1 }
     if s.parts.contains(.apps) { apps += 1 }
     if s.parts.contains(.terms) { terms += 1 }
+    if s.parts.contains(.usage) { limits += 1 }
+    if s.parts.contains(.plans) { plans += 1 }
   }
   func more() { limit += Self.page; load([.sessions]) }
 
@@ -145,6 +149,8 @@ import WerkbankKern
     if !r.online, let s = project.flatMap(self.project).flatMap({ peer($0.peer) }).flatMap(AwayNote.reason) { return s }
     return r.why.map { sentence($0) }
   }
+  /// Claude-Konten mit gültigen Limits, das engste vorne. Was inzwischen abgelaufen ist, lässt der Kern weg.
+  func accounts() -> [ClaudeAccount] { _ = limits; return client.accounts() }
   var visible: [Project] { projects.filter { !$0.hidden } }
   /// PCs, die gerade weg sind, aber eigentlich da sein sollten
   var away: [Peer] { peers.filter { [.offline, .versions, .removed].contains($0.status) || $0.proxyLocked || late.contains($0.id) } }
@@ -158,11 +164,13 @@ import WerkbankKern
   /// Solange die App weg war, hat sie selbst aufgelegt. Die Zeit zählt nicht.
   func back() { patience = Patience(); if !late.isEmpty { late = [] }; judge() }
 
-  func history(_ id: String) -> HistoryModel {
+  /// Der Verlauf bis zum Ende oder, mit `spot`, der Abschnitt bis zu einer Fundstelle. Beide stehen für sich: So ist das Ende gleich wieder da.
+  func history(_ session: String, _ spot: Spot? = nil) -> HistoryModel {
+    let id = spot.map { "\(session)#\($0.before)" } ?? session
     if let h = histories[id] { return h }
     // Verläufe sind groß: Die zuletzt gelesenen reichen
     if histories.count > 8, let old = histories.values.filter({ $0.id != id }).min(by: { $0.used < $1.used }) { histories[old.id] = nil }
-    let h = HistoryModel(id: id) { [client] in try await client.history(session: id, before: $0) }; histories[id] = h; return h
+    let h = HistoryModel(id: id, end: spot?.before) { [client] in try await client.history(session: session, before: $0) }; histories[id] = h; return h
   }
   /// Was gerade zu sehen ist, je Ansicht: Am iPad stehen zwei Sitzungen nebeneinander, und beim Drehen kommt die neue Ansicht, bevor die alte geht.
   @ObservationIgnored private var eyes: [(id: UUID, ptys: [String], session: String)] = []

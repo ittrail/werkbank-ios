@@ -114,7 +114,7 @@ import XCTest
     for _ in 0..<30 where !said.exists && row("Rechnungen als PDF").exists { try await Task.sleep(for: .seconds(1)) }
     if said.exists {
       XCTAssertTrue(row("Rechnungen als PDF").exists, "schon gelöscht, obwohl nichts bewiesen ist"); shot("laut-proxy-tafel"); said.tap()
-      see(some("kann es aber nicht belegen")); shot("laut-proxy-verbindungen"); let cut = button("Trennen …"); see(cut); while !cut.isHittable { app.swipeUp() }; cut.tap()
+      see(some("kann es aber nicht belegen")); shot("laut-proxy-verbindungen"); let cut = button("Trennen …"); see(cut); bring(cut); cut.tap()
       see(app.alerts.firstMatch); app.alerts.buttons["Jetzt trennen"].tap(); XCTAssertTrue(cut.waitForNonExistence(timeout: 10)); if button("Zurück").exists { button("Zurück").tap() }
     }
     XCTAssertTrue(row("Rechnungen als PDF").waitForNonExistence(timeout: 30)); see(button("PC verbinden"))
@@ -219,7 +219,7 @@ import XCTest
   func test28AShortBreakUnderAnAnswer() async throws {
     try await begin(); try await openStock("zwei-fragen", says: "Freigabe"); see(some("Frage 1 von 2"), 25); let one = answer("1"); see(one); try await ask("verzoegern/600"); one.tapWhenRead()
     let hits = { try await self.ask("antworten") }; try await until("die erste Antwort kommt an") { try await hits() != "noch keine" }; try await ask("kappen")
-    let at = one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), second = some("Frage 2 von 2"), end = Date.now.addingTimeInterval(60); var taps = 0
+    let at = place(one), second = some("Frage 2 von 2"), end = Date.now.addingTimeInterval(60); var taps = 0
     while !second.exists, Date.now < end { if one.exists { at.tap(); taps += 1 } }
     see(second); let first = try await hits(); XCTAssertGreaterThan(taps, 2); XCTAssertEqual(first, "Frage 1: \"1\"", "ein Tipp auf das alte Bild hat die zweite Frage getroffen"); shot("antwort-kurzer-abriss")
     answer("2").tapWhenRead(); try await until("die zweite Antwort kommt an") { try await hits() == "Frage 1: \"1\", Frage 2: \"2\"" }; try await ask("verzoegern/0")
@@ -228,7 +228,7 @@ import XCTest
   func test29AShortBreakBeforeAnAnswer() async throws {
     try await begin(); row("Rechnungen als PDF").tap(); if button("Terminal").waitForExistence(timeout: 5) { button("Terminal").tap() }
     let one = answer("1"); see(one); try await free(); try await ask("verzoegern/600"); let before = try await typed("t1"); try await ask("kappen"); try await ask("schreib/Inzwischen etwas anderes")
-    let at = one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), new = some("Inzwischen etwas anderes"), end = Date.now.addingTimeInterval(60); while !new.exists, Date.now < end { if one.exists { at.tap() } }
+    let at = place(one), new = some("Inzwischen etwas anderes"), end = Date.now.addingTimeInterval(60); while !new.exists, Date.now < end { if one.exists { at.tap() } }
     see(new); let after = try await typed("t1"); XCTAssertEqual(after, before, "ein Tipp auf das alte Bild ging hinaus"); try await ask("verzoegern/0"); try await free(); one.tap(); try await until("danach geht es wieder") { try await typed("t1") == before + "1" }
   }
   /// Die Leitung reißt zwischen Tipp und Quittung. Von selbst geht nichts noch einmal hinaus, die App sagt es, und sobald das Bild wieder stimmt, lässt sich antworten.
@@ -245,6 +245,8 @@ import XCTest
   }
   /// In dieser Sitzung bleibt die Frage immer offen. Das nächste Enter zählt erst, wenn die vorige Antwort quittiert ist und die Frage lange genug dastand.
   private func free() async throws { let one = answer("1"); try await until("wieder frei", 40) { one.exists && one.isEnabled }; try await Task.sleep(for: .seconds(1)) }
+  /// Die Stelle am Schirm, unabhängig von der Taste: Reißt die Leitung, ist sie zwischen Nachsehen und Tippen manchmal weg, und das zählte sonst als Fehler
+  private func place(_ e: XCUIElement) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: e.frame.midX, dy: e.frame.midY)) }
   private func answer(_ n: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: "answer.\(n)").firstMatch }
   /// Mit der Meldung rückt die Zeile an eine andere Stelle. Getippt wird erst, wenn sie dort liegt
   private func openStock(_ wish: String, says: String) async throws {
@@ -259,13 +261,17 @@ import XCTest
   func test30SeveralLinesAskFirstAndArriveInOrder() async throws {
     try await begin(); row("Rechnungen als PDF").tap(); see(some("Darf ich die Datei anlegen?"), 25); let keys = some("Tastatur zeigen"); see(keys); keys.tap(); see(app.keyboards.firstMatch); try await free()
     let before = try await typed("t1"), asked = text("3 Zeilen einfügen?")
-    func paste() {
-      UIPasteboard.general.string = "echo eins\necho zwei\necho drei"; app.typeKey("v", modifierFlags: .command)
-      let may = NSPredicate(format: "label IN {'Einsetzen erlauben', 'Allow Paste'}"); for a in [board, app] { let b = a.buttons.matching(may).firstMatch; if b.waitForExistence(timeout: 2) { b.tap(); return } }
+    // Die Tastatur für ⌘V steckt der Simulator dafür erst an, und die ersten Millisekunden gehört sie manchmal noch dem Startbildschirm. Kam in der App gar nichts an, noch einmal.
+    func paste(_ came: () async throws -> Bool) async throws {
+      UIPasteboard.general.string = "echo eins\necho zwei\necho drei"; let may = NSPredicate(format: "label IN {'Einsetzen erlauben', 'Allow Paste'}")
+      for _ in 0..<4 {
+        app.typeKey("v", modifierFlags: .command); for a in [board, app] { let b = a.buttons.matching(may).firstMatch; if b.waitForExistence(timeout: 1) { b.tap(); break } }
+        for _ in 0..<10 { if try await came() { return }; try await Task.sleep(for: .milliseconds(300)) }
+      }
     }
-    try await ask("schreib/\u{1B}[?2004l"); paste(); see(asked); XCTAssertTrue(some("Nur die letzte wartet auf Enter").exists); shot("einfuegen-fragt"); button("Abbrechen").tap(); XCTAssertTrue(asked.waitForNonExistence(timeout: 5)); try await still("t1", before)
-    paste(); see(asked); button("Einfügen").tap(); try await until("drei Zeilen der Reihe nach") { try await typed("t1") == before + "echo eins\recho zwei\recho drei" }; see(app.keyboards.firstMatch); shot("eingefuegt")
-    try await ask("schreib/\u{1B}[?2004h"); paste(); try await until("mit Klammern, ohne Frage") { try await typed("t1") == before + "echo eins\recho zwei\recho drei\u{1B}[200~echo eins\recho zwei\recho drei\u{1B}[201~" }; XCTAssertFalse(asked.exists)
+    try await ask("schreib/\u{1B}[?2004l"); try await paste { asked.exists }; see(asked); XCTAssertTrue(some("Nur die letzte wartet auf Enter").exists); shot("einfuegen-fragt"); button("Abbrechen").tap(); XCTAssertTrue(asked.waitForNonExistence(timeout: 5)); try await still("t1", before)
+    try await paste { asked.exists }; see(asked); button("Einfügen").tap(); try await until("drei Zeilen der Reihe nach") { try await typed("t1") == before + "echo eins\recho zwei\recho drei" }; see(app.keyboards.firstMatch); shot("eingefuegt")
+    try await ask("schreib/\u{1B}[?2004h"); let so = try await typed("t1"); try await paste { try await typed("t1") != so }; try await until("mit Klammern, ohne Frage") { try await typed("t1") == before + "echo eins\recho zwei\recho drei\u{1B}[200~echo eins\recho zwei\recho drei\u{1B}[201~" }; XCTAssertFalse(asked.exists)
   }
   /// Zwei Terminals nebeneinander, in beiden ist eine Freigabe offen. Am PC lässt sich ablesen, wo jede Taste ankam.
   func test19TwoHalvesNeverMixUp() async throws {

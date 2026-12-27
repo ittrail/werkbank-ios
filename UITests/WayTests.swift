@@ -39,6 +39,16 @@ extension XCUIElement {
     walk(try app.snapshot())
   }
   func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+  /// Rollt in kleinen Schritten, bis man es antippen kann. Ein Wisch über den ganzen Schirm spränge am kleinen Handy darüber hinweg. sideways: eine Zeile, die zur Seite rollt
+  func bring(_ e: XCUIElement, sideways row: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
+    let all = app.windows.firstMatch, w = all.frame
+    func there() -> Bool { let f = e.frame; return row == nil ? f.midY > w.minY + 110 && f.midY < w.maxY - 60 : f.minX > w.minX && f.maxX < w.maxX }
+    for _ in 0..<14 where !there() {
+      let from = row?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) ?? all.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+      from.press(forDuration: 0.05, thenDragTo: from.withOffset(row != nil ? CGVector(dx: -120, dy: 0) : CGVector(dx: 0, dy: e.frame.midY > w.midY ? -160 : 160)))
+    }
+    XCTAssertTrue(there(), "nicht zu erreichen: \(e)", file: file, line: line)
+  }
   func see(_ e: XCUIElement, _ s: TimeInterval = 12, file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(e.waitForExistence(timeout: s), "fehlt: \(e)", file: file, line: line) }
 }
 
@@ -155,9 +165,25 @@ extension XCUIElement {
     func flat() -> Bool { app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height }
     func pick(_ s: String) { let m = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mehr zu'")).firstMatch; see(m); m.tap(); see(button(s)); button(s).tap(); Thread.sleep(forTimeInterval: 4) }
     pick("Ins Querformat drehen"); XCTAssertTrue(flat(), "dreht gleich wieder zurück"); shot("web-app-quer"); pick("Ins Hochformat drehen"); XCTAssertFalse(flat())
-    pick("Ins Querformat drehen"); XCTAssertTrue(flat()); let close = button("Tab schließen"); see(close); close.tap(); Thread.sleep(forTimeInterval: 4); XCTAssertFalse(flat(), "bleibt quer, obwohl die Seite zu ist")
+    pick("Ins Querformat drehen"); XCTAssertTrue(flat()); let close = button(wide ? "Tab schließen" : "Zurück"); see(close); close.tap(); Thread.sleep(forTimeInterval: 4); XCTAssertFalse(flat(), "bleibt quer, obwohl die Seite zu ist")
   }
   /// Wächst das Schreibfeld oder kommt die Tastatur, bleibt das Ende des Verlaufs zu sehen
+  /// Zwei Knöpfe führen von einer deiner Nachrichten zur nächsten, auch über nachgeladene Seiten, und hinter der letzten kommt das Ende
+  func testFromYourMessageToYourMessage() {
+    start("viele", "session:demo-1+Verlauf"); let up = button("Zu deiner vorigen Nachricht"), down = button("Zu deiner nächsten Nachricht"); see(up); Thread.sleep(forTimeInterval: 1); XCTAssertFalse(down.isEnabled, "am Ende gibt es keine nächste")
+    let mine = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Du:'")), top = app.scrollViews.allElementsBoundByIndex.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }?.frame.minY ?? 0
+    func first() -> String? { mine.allElementsBoundByIndex.filter { $0.exists && $0.frame.minY > top - 6 && $0.frame.minY < top + 200 }.min { $0.frame.minY < $1.frame.minY }?.label }
+    var seen: [String] = []
+    for n in 1...5 {
+      up.tap(); var now: String?; for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.25); now = first(); if let now, !seen.contains(now) { break } }
+      let there = mine.allElementsBoundByIndex.filter(\.exists).map { "\($0.label.prefix(28)) bei \(Int($0.frame.minY))" }
+      XCTAssertNotNil(now, "Sprung \(n) zurück führt zu keiner Nachricht von dir; oben ist \(top), da sind \(there)"); XCTAssertFalse(seen.contains(now ?? ""), "Sprung \(n) bleibt stehen; oben ist \(top), da sind \(there)"); seen.append(now ?? "")
+    }
+    shot("sprung-zurueck"); down.tap(); Thread.sleep(forTimeInterval: 1); XCTAssertEqual(first(), seen[3]); XCTAssertTrue(button("Zum Ende").exists)
+    for _ in 0..<8 where down.isEnabled { down.tap(); Thread.sleep(forTimeInterval: 1) }; XCTAssertFalse(down.isEnabled, "das Ende kommt nicht"); XCTAssertFalse(button("Zum Ende").exists)
+    // Schnell hintereinander zählt jeder Tipp: Dreimal führt an dieselbe Stelle wie vorhin in Ruhe
+    up.tap(withNumberOfTaps: 3, numberOfTouches: 1); var now: String?; for _ in 0..<16 { Thread.sleep(forTimeInterval: 0.25); now = first(); if now == seen[2] { break } }; XCTAssertEqual(now, seen[2], "schnelles Tippen verliert Sprünge")
+  }
   func testTheEndStaysInSight() {
     start("voll", "session:demo-1"); let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nachricht an'")).firstMatch
     see(f); Thread.sleep(forTimeInterval: 1); XCTAssertFalse(button("Zum Ende").exists); f.tap(); f.typeText("eins\nzwei\ndrei\nvier\nfünf"); Thread.sleep(forTimeInterval: 1)
@@ -265,8 +291,26 @@ extension XCUIElement {
     XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "öffnet keinen Browser"); _ = safari.webViews.staticTexts.firstMatch.waitForExistence(timeout: 20); shot("hilfe-im-browser"); safari.terminate()
   }
   func testCuttingAsksFirst() {
-    start("voll", "connections"); let cut = button("Trennen …"); see(cut); while !cut.isHittable { app.swipeUp() }; cut.tap()
+    start("voll", "connections"); let cut = button("Trennen …"); see(cut); bring(cut); cut.tap()
     see(app.alerts.firstMatch); app.alerts.buttons["Verbunden lassen"].tap(); see(cut)
+  }
+  /// Oben auf der Tafel steht das Konto, das seinem Limit am nächsten ist. Von dort geht es zu den Zahlen, und jede Aufteilung führt weiter.
+  func testTheLimitOnTheBoardLeadsToTheNumbers() throws {
+    start("voll"); let line = row("Atelier Nora, "); see(line); XCTAssertTrue(line.label.contains("5 Stunden: 86 % verbraucht"), line.label); line.tap()
+    see(some("Benutzt auf: ")); try fits("Verbrauch oben"); shot("verbrauch-oben")
+    let month = button("30 Tage"); see(month); bring(month); bring(month, sideways: button("7 Tage")); month.tap(); XCTAssertTrue(month.isSelected); see(some("Ausgabe je Abschnitt")); XCTAssertTrue(button("Tag").isSelected, "30 Tage gehören in Tage geteilt")
+    let models = button("Modelle"); see(models); bring(models); shot("verbrauch-mitte")
+    // Ein Wisch, der auf dem Diagramm beginnt, rollt die Seite; quer darüber zeigt er die Werte
+    let plot = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Ausgabe je Abschnitt'")).firstMatch, was = models.frame.minY, from = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -110))); XCTAssertLessThan(models.frame.minY, was - 40, "das Diagramm hält die Seite fest"); bring(models)
+    models.tap(); see(some("Opus 5.6")); try fits("Verbrauch Modelle"); shot("verbrauch-modelle")
+    button("Sitzungen").tap(); let one = row("Störmeldungen nach Stütze"); see(one); bring(one); shot("verbrauch-sitzungen"); one.tap(); see(button("Terminal"))
+  }
+  /// Was man offen hatte, steht in der leeren Suche ganz oben
+  func testTheEmptySearchShowsWhatWasOpen() throws {
+    start("voll", "session:demo-8"); try XCTSkipIf(wide, "am Tablet liegt die Suche im Sprungfeld"); see(button("Terminal")); let name = app.staticTexts["Regeln für Absender"].firstMatch; see(name)
+    button("Zurück").tap(); let tab = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Suchen'")).firstMatch; see(tab); tab.tap()
+    see(text("Zuletzt geöffnet")); see(row("Regeln für Absender")); shot("suche-zuletzt")
   }
   func testSearchFindsProjectAndSession() {
     start("voll", "search"); let f = app.descendants(matching: .any).matching(NSPredicate(format: "elementType == 49 OR elementType == 45")).firstMatch; see(f); f.tap(); f.typeText("wind"); see(row("Windmesser anbinden"))

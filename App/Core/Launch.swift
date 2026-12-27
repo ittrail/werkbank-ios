@@ -23,9 +23,10 @@ import WerkbankKern
       case "app": for p in store.projects { if let a = store.client.apps(project: p.id).first(where: { $0.id.hasSuffix("~" + id) }) { nav.open(.web(project: p.id, url: a.url, title: a.title)) } }
       case "connections": nav.open(.connections)
       case "settings": nav.open(.settings)
+      case "usage": nav.open(.usage)
       case "licences": nav.open(.licences)
       case "projects": nav.tab = .projects
-      case "search": if nav.wide { nav.jumping = true } else { nav.tab = .search }
+      case "search": nav.seek = w[safe: 1]; if nav.wide { nav.jumping = true } else { nav.tab = .search }
       case "beside": nav.openBeside()
       case "filter": store.filter = project(id)?.id
       case "pair": nav.sheet = .pair
@@ -41,6 +42,9 @@ import WerkbankKern
       case "move": if let s = session(id) { nav.sheet = .move(s.id) }
       case "contact": if let p = project(id) { nav.sheet = .contact(project: p.id, store.client.contacts(project: p.id).first) }
       case "site": if let p = project(id) { nav.sheet = .site(project: p.id, store.client.sites(project: p.id).first) }
+      case "plan": if let p = project(id) { nav.sheet = .plan(project: p.id, store.client.plans(project: p.id).first { $0.id.hasSuffix("~" + (w[safe: 2] ?? "-")) }) }
+      // „spot:Blitzableiter“: die erste Fundstelle in Claudes Antworten
+      case "spot": Task { if let h = try? await store.client.searchAnswers(query: id).first { nav.open(.session(h.sessionId), spot: Spot(before: h.before, at: h.at, query: id)) } }
       case "link": if let p = project(id) { nav.sheet = .link(project: p.id, nil) }
       default: break
       }

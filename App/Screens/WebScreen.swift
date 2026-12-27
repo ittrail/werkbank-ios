@@ -8,6 +8,8 @@ struct WebScreen: View {
   @Environment(Store.self) private var store
   @Environment(Nav.self) private var nav
   @Environment(\.scenePhase) private var phase
+  /// Am Handy heißt niedrig quer. Anders als die Lage des Fensters meldet es sich, wenn es sich ändert: Sonst böte das Menü nach dem Zurückdrehen noch das Hochformat an
+  @Environment(\.verticalSizeClass) private var tall
   @State private var web: WebModel
   @State private var error: String?
   init(project: String, url: String, title: String) { self.project = project; self.url = url; self.title = title; _web = State(initialValue: .of(project + "\n" + url)) }
@@ -24,7 +26,7 @@ struct WebScreen: View {
         Button { web.view.goBack() } label: { MenuItem(t("browser.back"), .back) }.disabled(!web.canGoBack)
         Button { web.view.goForward() } label: { MenuItem(t("browser.forward"), .forward) }.disabled(!web.canGoForward)
         // Quer ist auch ein Handy breit genug für die Aufteilung des Desktops, darum entscheidet hier das Gerät
-        if UIDevice.current.userInterfaceIdiom == .phone { let flat = web.turned || WebModel.scene?.effectiveGeometry.interfaceOrientation.isLandscape == true; Button { web.turn(!flat) } label: { MenuItem(t(flat ? "browser.toPortrait" : "browser.toLandscape"), .rotate) } }
+        if UIDevice.current.userInterfaceIdiom == .phone { let flat = web.turned || tall == .compact; Button { web.turn(!flat) } label: { MenuItem(t(flat ? "browser.toPortrait" : "browser.toLandscape"), .rotate) } }
         Divider()
         Button { copy(url, store) } label: { MenuItem(t("project.copyAddress"), .copy) }
         Button { nav.sheet = .give(.text(url, project: project)) } label: { MenuItem(t("project.giveAgentMenu"), .give) }

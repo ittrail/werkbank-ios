@@ -33,6 +33,13 @@ import XCTest
     let field = get("label BEGINSWITH 'Nachricht an'", .left); field.tap(); field.typeText("hol dir die Erlaubnis dafür"); get("label == 'Abschicken'", .left).tap()
     get("label == 'Zum Terminal'", .left, 20).tap(); _ = get(answer, .left); _ = get(answer, .right)
   }
+  func testATapBesideAFormKeepsWhatIsTyped() {
+    start("voll", "project:wetterstation:plans"); let add = app.buttons["Neuer Zeitplan"].firstMatch; XCTAssertTrue(add.waitForExistence(timeout: 12), "kein Knopf für einen Zeitplan"); add.tap()
+    let field = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Auftrag' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 8), "kein Feld für den Auftrag"); field.tap(); field.typeText("Bleib da")
+    for (x, y) in [(0.03, 0.5), (0.97, 0.3)] { at(x, y).tap(); Thread.sleep(forTimeInterval: 0.8) }
+    shot("nach dem Tipp daneben"); XCTAssertTrue(field.exists && (field.value as? String)?.contains("Bleib da") == true, "Der Tipp daneben hat das Formular mit dem Getippten geschlossen")
+  }
   func testAnswersStayInTheirHalf() {
     bothAsk(); shot("zwei Freigaben")
     get(answer, .left).tapWhenRead(); settled(.left); Thread.sleep(forTimeInterval: 2); XCTAssertTrue(asks(.right), "links geantwortet, rechts angekommen"); shot("links beantwortet")
@@ -100,7 +107,7 @@ import XCTest
   func testDraggingToTheEdgeOpensBeside() {
     let far = "label BEGINSWITH 'Nachricht an „Konfigurator' OR label BEGINSWITH 'Nachricht an Konfigurator'"
     for h in [Half.right, .left] {
-      start("voll"); let r = row("Konfigurator für Küchenfronten"); see(r); while !r.isHittable { app.swipeUp() }
+      start("voll"); let r = row("Konfigurator für Küchenfronten"); see(r); bring(r)
       let x = h == .right ? 0.97 : button("Projektliste ausblenden").exists ? 0.4 : 0.05; drag(r, to: at(x, 0.5), after: 0.65); _ = get(far, h); XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Nach rechts teilen'")).count, 2, "keine zwei Hälften"); shot("gezogen an den Rand \(h)")
     }
   }
@@ -128,7 +135,7 @@ import XCTest
     corner(app, -4, to: at(0.47, 0.9)); XCTAssertLessThan(app.windows.firstMatch.frame.width, 700, "das Fenster ist nicht kleiner geworden")
     photos.launch(); for n in ["Fortfahren", "Continue", "Weiter", "Jetzt nicht", "Not Now"] where photos.buttons[n].waitForExistence(timeout: 1.5) { photos.buttons[n].tap() }
     corner(photos, -4, to: photos.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.88))); shot("Fotos klein"); move(photos, to: CGPoint(x: full.midX + 10, y: full.minY + 40)); shot("Fotos daneben")
-    let one = photos.images.matching(identifier: "PXGGridLayout-Info").allElementsBoundByIndex.first { $0.isHittable }; XCTAssertNotNil(one, "Fotos zeigt keine Bilder")
+    let one = photos.images.matching(identifier: "PXGGridLayout-Info").allElementsBoundByIndex.first { let f = $0.frame, w = photos.windows.firstMatch.frame; return f.minY > w.minY + 60 && f.maxY < w.maxY - 90 && w.contains(CGPoint(x: f.midX, y: f.midY)) }; XCTAssertNotNil(one, "Fotos zeigt keine Bilder")
     one?.press(forDuration: 1.1, thenDragTo: some("Nachricht an"), withVelocity: 500, thenHoldForDuration: 1)
     let there = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'seilbahn-leitstand'")).firstMatch; see(there, 15); shot("Foto im Schreibfeld")
   }

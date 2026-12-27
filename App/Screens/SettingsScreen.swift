@@ -60,6 +60,7 @@ struct SettingsScreen: View {
               Button(t("app.cacheClear")) { store.client.clearCache(); cache = store.client.cacheSize() }.buttonStyle(.plate).disabled(cache == 0)
             }
           }
+          Button { nav.open(.usage) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text(t("usage.title")); Text(t("usage.settingsHint")).font(.footnote).foregroundStyle(Color.ink2) }; Spacer(); Icon(.chevron, 15).foregroundStyle(Color.ink2) }.frame(minHeight: 44).contentShape(.rect) }.buttonStyle(RowStyle())
           let hidden = store.projects.filter(\.hidden)
           if !hidden.isEmpty {
             Block(t("dialogs.hiddenProjects")) {

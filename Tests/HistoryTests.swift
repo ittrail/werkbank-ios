@@ -19,6 +19,19 @@ struct HistoryTests {
     // Ist inzwischen mehr dazugekommen, als eine Seite fasst, gibt es keine Naht
     #expect(HistoryModel.joint(old, [turn("neun", 9)]) == nil); #expect(HistoryModel.joint(old, []) == nil); #expect(HistoryModel.joint([], old) == nil)
   }
+  /// Über jeder Nachricht von Claude steht, wann sie kam, auch wenn keine Arbeitsschritte davor liegen
+  @Test @MainActor func claudesMessagesSayWhen() async {
+    let steps = Turn(by: .claude, text: "zwei", at: 2, tools: 3, images: 0), h = HistoryModel(id: "a") { _ in History(turns: [self.turn("eins", 1), steps, self.turn("drei", 3, .claude), self.turn("vier", 0, .claude)], before: 0) }
+    await h.refresh(); #expect(h.rows.compactMap { if case .lead(let at, let n) = $0.kind { "\(at) \(n)" } else { nil } } == ["2 3", "3 0"])
+    #expect(Set(h.rows.map(\.id)).count == h.rows.count)
+  }
+  /// Die zwei Knöpfe springen von einer deiner Nachrichten zur nächsten, über Claudes Antworten hinweg
+  @Test @MainActor func theButtonsGoFromYourMessageToYourMessage() async throws {
+    let h = HistoryModel(id: "a") { _ in History(turns: [self.turn("eins", 1), self.turn("zwei", 2, .claude), self.turn("drei", 3), self.turn("vier", 4, .claude), self.turn("fünf", 5, .claude)], before: 0) }
+    await h.refresh(); let r = h.rows, mine = r.filter(\.mine).map(\.id); #expect(mine.count == 2); let one = try #require(r.firstIndex { $0.id == mine[0] }), three = try #require(r.firstIndex { $0.id == mine[1] })
+    #expect(HistoryModel.hop(r, from: r.count, back: true) == mine[1]); #expect(HistoryModel.hop(r, from: three, back: true) == mine[0]); #expect(HistoryModel.hop(r, from: one, back: true) == nil)
+    #expect(HistoryModel.hop(r, from: one, back: false) == mine[1]); #expect(HistoryModel.hop(r, from: three, back: false) == nil); #expect(HistoryModel.hop([], from: 0, back: false) == nil)
+  }
   /// Ohne Uhrzeit sehen alle gleich alt aus: Die Naht darf nicht an der ersten solchen liegen, sonst fehlte alles dazwischen
   @Test func withoutTimesTheTextDecides() {
     let old = ["a", "b", "c", "d", "e"].map { turn($0, 0) }
