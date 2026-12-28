@@ -41,8 +41,10 @@ extension XCUIElement {
   func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
   /// Rollt in kleinen Schritten, bis man es antippen kann. Ein Wisch über den ganzen Schirm spränge am kleinen Handy darüber hinweg. sideways: eine Zeile, die zur Seite rollt
   func bring(_ e: XCUIElement, sideways row: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
-    let all = app.windows.firstMatch, w = all.frame
-    func there() -> Bool { let f = e.frame; return row == nil ? f.midY > w.minY + 110 && f.midY < w.maxY - 60 : f.minX > w.minX && f.maxX < w.maxX }
+    let all = app.windows.firstMatch, w = all.frame, tabs = button("Verlauf")
+    // Eine Zeile, die noch halb unter den Reitern einer Sitzung steckt, rollt XCTest vor dem Antippen selbst ins Bild. Dann sähe es aus, als wäre sie weggerückt
+    let top = tabs.exists && tabs.isHittable ? tabs.frame.maxY : w.minY
+    func there() -> Bool { let f = e.frame; return row == nil ? f.midY > w.minY + 110 && f.minY >= top && f.midY < w.maxY - 60 : f.minX > w.minX && f.maxX < w.maxX }
     for _ in 0..<14 where !there() {
       let from = row?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) ?? all.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
       from.press(forDuration: 0.05, thenDragTo: from.withOffset(row != nil ? CGVector(dx: -120, dy: 0) : CGVector(dx: 0, dy: e.frame.midY > w.midY ? -160 : 160)))
@@ -166,6 +168,23 @@ extension XCUIElement {
     func pick(_ s: String) { let m = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mehr zu'")).firstMatch; see(m); m.tap(); see(button(s)); button(s).tap(); Thread.sleep(forTimeInterval: 4) }
     pick("Ins Querformat drehen"); XCTAssertTrue(flat(), "dreht gleich wieder zurück"); shot("web-app-quer"); pick("Ins Hochformat drehen"); XCTAssertFalse(flat())
     pick("Ins Querformat drehen"); XCTAssertTrue(flat()); let close = button(wide ? "Tab schließen" : "Zurück"); see(close); close.tap(); Thread.sleep(forTimeInterval: 4); XCTAssertFalse(flat(), "bleibt quer, obwohl die Seite zu ist")
+  }
+  /// Wen Claude beauftragt hat, steht zugeklappt über der Antwort, die Dateien stehen darunter. Aufgeklappt wächst der Verlauf nach unten, und die Zeile bleibt unter dem Finger: auch ganz am Ende, wo er sonst nachzieht
+  func testAgentsAndFilesInTheHistory() {
+    func agent(_ title: String) -> XCUIElement { some("Subagent, \(title)") }
+    func turn(_ e: XCUIElement, _ what: String, wait: TimeInterval = 1.5) {
+      XCTAssertGreaterThanOrEqual(e.frame.height, 44, what); let was = e.frame.minY; e.tap(); Thread.sleep(forTimeInterval: wait); XCTAssertEqual(e.frame.minY, was, accuracy: 2, "\(what): Die Zeile rückt weg")
+    }
+    start("voll", "session:demo-1+Verlauf"); let runs = agent("Anzeige im Browser prüfen"); see(runs); XCTAssertTrue(some("Claude arbeitet, 3 Arbeitsschritte").exists); for x in ["Sonnet 5.6", "3 min", "läuft"] { XCTAssertTrue(runs.label.contains(x), runs.label) }
+    // So lange, dass inzwischen noch einmal gefragt wurde
+    Thread.sleep(forTimeInterval: 1); shot("subagents-zu"); turn(runs, "der laufende geht auf", wait: 5); XCTAssertTrue(runs.isSelected); shot("subagent-laufend"); XCTAssertTrue(button("Auftrag").exists)
+    turn(runs, "der laufende geht zu"); XCTAssertFalse(runs.isSelected); XCTAssertFalse(button("Auftrag").exists)
+    let done = agent("Meldungen vom 14. auswerten"), brief = some("Ändere nichts, berichte nur"), inner = agent("Quittierte Meldungen zählen"); bring(done); for x in ["Sonnet 5.6", "5 min", "fertig"] { XCTAssertTrue(done.label.contains(x), done.label) }
+    XCTAssertFalse(inner.exists); turn(done, "der fertige geht auf"); let ask = button("Auftrag"); see(ask); XCTAssertFalse(brief.exists, "der Auftrag steht gleich offen da"); bring(ask); turn(ask, "der Auftrag geht auf"); see(brief)
+    bring(inner); turn(inner, "der darin geht auf"); XCTAssertTrue(inner.label.contains("1 min, fertig"), inner.label); shot("subagent-im-subagent")
+    let stopped = agent("Tests für die Gruppierung"); bring(stopped); XCTAssertTrue(stopped.label.contains("41 s, abgebrochen"), stopped.label)
+    // Dateien öffnen sich wie auf der Seite Assets
+    bring(row("Anbindung Windmesser.md")); let picture = row("Leitstand Entwurf 3.png"); bring(picture); shot("dateien-im-verlauf"); picture.tap(); see(button("Einem Agent geben"))
   }
   /// Wächst das Schreibfeld oder kommt die Tastatur, bleibt das Ende des Verlaufs zu sehen
   /// Zwei Knöpfe führen von einer deiner Nachrichten zur nächsten, auch über nachgeladene Seiten, und hinter der letzten kommt das Ende

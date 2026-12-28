@@ -76,7 +76,10 @@ import XCTest
     var all: [(CGRect, String)] = []
     func walk(_ s: any XCUIElementSnapshot) { all.append((s.frame, [s.label, s.value as? String ?? "", s.placeholderValue ?? ""].joined(separator: " ").lowercased())); s.children.forEach(walk) }
     walk(try app.snapshot())
+    // Was die Reiter einer Sitzung unten anschneiden, liest sie falsch: Aus „Fall“ wird „rall“
+    let tabs = app.buttons["Verlauf"].firstMatch, edge = tabs.exists ? tabs.frame.maxY : -1
     return try Self.lines(XCUIScreen.main.screenshot().image).filter { l in
+      if l.frame.minY < edge + 1, l.frame.maxY > edge { return false }
       let spoken = all.filter { $0.0.intersects(l.frame) }.map(\.1).joined(separator: " "), words = l.text.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }
       // Am Wortende liest sie manchmal einen Buchstaben dazu
       return words.filter { spoken.contains($0) || $0.count > 4 && spoken.contains($0.dropLast()) }.count * 2 < words.count
@@ -149,7 +152,8 @@ import XCTest
   func testTableRowsDoNotOverlap() {
     start("voll", "session:demo-1", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
     let a = app.staticTexts["Auslösung am 14."], b = app.staticTexts["Normaler Betrieb"]
-    for _ in 0..<6 where !a.exists || !b.exists { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+    // Unter der Antwort mit der Tabelle stehen noch Dateien und was gerade geschieht
+    for _ in 0..<14 where !a.exists || !b.exists { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
     see(a); see(b); XCTAssertGreaterThan(a.frame.height, 40); XCTAssertLessThanOrEqual(a.frame.maxY, b.frame.minY + 0.5)
   }
   func testLargestType() throws {

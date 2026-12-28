@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- The history shows the subagents Claude started: what they were asked, what they answered, how long they took, and who is still working.
+  They stay folded until you tap them.
+- Pictures and files stand below the message they belong to. A tap opens them.
+
+Subagents and files in the history need Werkbank 1.4 on the computer.
+
 ## 1.3.0
 
 The version number follows Werkbank from now on.

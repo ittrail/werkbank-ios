@@ -170,7 +170,8 @@ import WerkbankKern
     if let h = histories[id] { return h }
     // Verläufe sind groß: Die zuletzt gelesenen reichen
     if histories.count > 8, let old = histories.values.filter({ $0.id != id }).min(by: { $0.used < $1.used }) { histories[old.id] = nil }
-    let h = HistoryModel(id: id, end: spot?.before) { [client] in try await client.history(session: session, before: $0) }; histories[id] = h; return h
+    let h = HistoryModel(id: id, end: spot?.before) { [client] in try await client.history(session: session, before: $0) } agents: { [client] in try await client.agentHistory(session: session, agent: $0, before: $1) }
+    histories[id] = h; return h
   }
   /// Was gerade zu sehen ist, je Ansicht: Am iPad stehen zwei Sitzungen nebeneinander, und beim Drehen kommt die neue Ansicht, bevor die alte geht.
   @ObservationIgnored private var eyes: [(id: UUID, ptys: [String], session: String)] = []

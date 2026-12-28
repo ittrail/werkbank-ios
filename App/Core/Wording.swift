@@ -37,6 +37,14 @@ import WerkbankKern
     let n = Int(s.rounded(.down)), h = n / 3600, m = n / 60 % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, n % 60) : String(format: "%d:%02d", m, n % 60)
   }
+  /// Wie lange etwas gedauert hat: „41 s“, „5 min“, „1 h 12 min“
+  static func span(_ ms: Int64) -> String {
+    let s = Int(max(0, (Double(ms) / 1000).rounded())), m = s / 60
+    if s < 60 { return t("session.seconds", ["n": s]) }
+    if m < 60 { return t("time.minutes", ["n": m]) }
+    return [t("time.hours", ["n": m / 60]), m % 60 > 0 ? t("time.minutes", ["n": m % 60]) : ""].filter { !$0.isEmpty }.joined(separator: " ")
+  }
+  static func state(_ s: AgentStatus) -> String { switch s { case .running: t("session.agentRuns"); case .done: t("session.agentDone"); case .stopped: t("session.agentStopped") } }
   static func state(_ s: Session) -> String {
     switch s.state {
     case .done: t("common.statusDone"); case .waitingPermission: t("common.waitingPermission"); case .waitingDialog: t("common.waitingDialog"); case .waitingAnswer: t("common.waitingAnswer")
